@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Bitácora de Cloración{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-droplet-fill me-2 text-info"></i>Bitácora de Cloración</h4>
+    <small class="text-muted">MNT-PR-001-00-Rev.03 — Control de Cloración de Agua {{ hms_org_name }}</small>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <select name="anio" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for y in range(2024, 2028) %}
+        <option value="{{ y }}" {{ 'selected' if y == anio }}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <a href="{{ url_for('mantenimiento.cloracion_nuevo') }}" class="btn btn-success btn-sm">
+      <i class="bi bi-plus-circle"></i> Nuevo registro
+    </a>
+    <a href="{{ url_for('mantenimiento.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Dashboard
+    </a>
+  </div>
+</div>
+
+{% if meses_con_registros %}
+<div class="card mb-3">
+  <div class="card-header py-2 fw-semibold small">
+    <i class="bi bi-file-earmark-pdf me-1 text-danger"></i>Reportes mensuales
+  </div>
+  <div class="card-body py-2">
+    <div class="d-flex flex-wrap gap-2">
+      {% for mes, nombre_mes in meses_con_registros %}
+      <div class="d-flex gap-1 align-items-center">
+        <span class="text-muted small me-1">{{ nombre_mes }}:</span>
+        <a href="{{ url_for('mantenimiento.cloracion_pdf_mes', anio=anio, mes=mes, tipo='suministro') }}"
+           class="btn btn-outline-danger btn-sm py-0 px-2" target="_blank"
+           title="MNT-PR-001-01: Suministro de cloro">
+          <i class="bi bi-file-earmark-pdf me-1"></i>001-01
+        </a>
+        <a href="{{ url_for('mantenimiento.cloracion_pdf_mes', anio=anio, mes=mes, tipo='libre') }}"
+           class="btn btn-outline-danger btn-sm py-0 px-2" target="_blank"
+           title="MNT-PR-001-02: Cloro residual libre">
+          <i class="bi bi-file-earmark-pdf me-1"></i>001-02
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Semana</th><th>Fecha registro</th><th>Realizado por</th>
+            <th>Suministro (past.)</th><th>Cloro libre</th><th>Aprobación</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in registros %}
+          <tr>
+            <td class="fw-semibold">Sem. {{ r.semana }}/{{ r.anio }}</td>
+            <td>{{ r.fecha_registro.strftime('%d/%m/%Y') }}</td>
+            <td class="small">{{ r.realizado_por.nombre_completo if r.realizado_por else '—' }}</td>
+            <td>
+              <div class="small" style="line-height:1.6;">
+                <span class="text-muted">S1:</span>
+                Alg.1 {{ r.s1_algibe1 | int if r.s1_algibe1 is not none else '—' }},
+                T1 {{ r.s1_tinaco1 | int if r.s1_tinaco1 is not none else '—' }}
+                <br>
+                <span class="text-muted">S2:</span>
+                Alg.2 {{ r.s2_algibe2 | int if r.s2_algibe2 is not none else '—' }},
+                T2 {{ r.s2_tinaco2 | int if r.s2_tinaco2 is not none else '—' }},
+                T3 {{ r.s2_tinaco3 | int if r.s2_tinaco3 is not none else '—' }}
+                <br>
+                <span class="text-muted">S3:</span>
+                T4 {{ r.s3_tinaco4 | int if r.s3_tinaco4 is not none else '—' }},
+                T5 {{ r.s3_tinaco5 | int if r.s3_tinaco5 is not none else '—' }}
+              </div>
+            </td>
+            <td>
+              {% set lect = r.lecturas %}
+              <span class="badge bg-light text-dark border">
+                S1: {{ lect.get('s1', [])|length }}
+                · S2: {{ lect.get('s2', [])|length }}
+                · S3: {{ lect.get('s3', [])|length }} áreas
+              </span>
+            </td>
+            <td>
+              {% if r.aprobado_mensual %}
+              <span class="badge bg-success"><i class="bi bi-check2-all"></i> Aprobado</span>
+              {% else %}
+              <span class="badge bg-warning text-dark">
+                {% if r.aprobado_jefe and not r.aprobado_rs %}Falta RS
+                {% elif r.aprobado_rs and not r.aprobado_jefe %}Falta Jefe
+                {% else %}Pendiente{% endif %}
+              </span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('mantenimiento.cloracion_detalle', cloracion_id=r.id) }}"
+                   class="btn btn-outline-primary btn-sm py-0 px-1" title="Ver">
+                  <i class="bi bi-eye"></i>
+                </a>
+                <a href="{{ url_for('mantenimiento.cloracion_pdf', cloracion_id=r.id, tipo='suministro') }}"
+                   class="btn btn-outline-danger btn-sm py-0 px-1" title="PDF Suministro" target="_blank">
+                  <i class="bi bi-file-earmark-pdf"></i> 001-01
+                </a>
+                <a href="{{ url_for('mantenimiento.cloracion_pdf', cloracion_id=r.id, tipo='libre') }}"
+                   class="btn btn-outline-danger btn-sm py-0 px-1" title="PDF Cloro Libre" target="_blank">
+                  <i class="bi bi-file-earmark-pdf"></i> 001-02
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-4">
+              Sin registros en {{ anio }}. <a href="{{ url_for('mantenimiento.cloracion_nuevo') }}">Agregar el primero</a>.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

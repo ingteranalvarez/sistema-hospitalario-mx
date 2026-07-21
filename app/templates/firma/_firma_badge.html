@@ -1,0 +1,167 @@
+{#
+  Macro de firma electrónica reutilizable.
+  Uso:
+    {% from "firma/_firma_badge.html" import firma_badge, firma_modal %}
+    {{ firma_badge(nota, 'nota_ingreso') }}
+    {{ firma_modal() }}   ← una sola vez por página
+#}
+
+{% macro firma_badge(nota, nota_tipo) %}
+{% if nota and nota.firmado %}
+  {% set firmante = nota.firmado_por %}
+  <div class="mt-3 p-3 rounded border border-success-subtle bg-success-subtle">
+    <div class="d-flex align-items-start gap-3 flex-wrap">
+      <i class="bi bi-patch-check-fill text-success fs-5 mt-1"></i>
+      <div class="flex-grow-1">
+        <div class="fw-semibold text-success small mb-1">Firmado electrónicamente</div>
+        {# Imagen de firma manuscrita — la vigente al momento de firmar, no la actual #}
+        {% set _firma_img = firma_en(firmante, nota.firmado_at) if firmante else None %}
+        {% if _firma_img %}
+        <div class="mb-1">
+          <img src="{{ _firma_img }}" alt="Firma"
+               style="max-height:52px; max-width:160px; background:#fff; border:1px solid #ccc; border-radius:4px; padding:2px;">
+        </div>
+        {% endif %}
+        {# Datos del firmante #}
+        <div style="font-size:.78rem; color:#333;">
+          <span class="fw-semibold">{{ firmante.nombre_completo if firmante else '—' }}</span>
+          {% if firmante and firmante.cedula_profesional %}
+          <span class="text-muted ms-1">· Céd. {{ firmante.cedula_profesional }}</span>
+          {% endif %}
+          {% if firmante and firmante.especialidad %}
+          <span class="text-muted ms-1">· {{ firmante.especialidad }}</span>
+          {% endif %}
+        </div>
+        <div class="text-muted" style="font-size:.75rem;">
+          {{ nota.firmado_at|local_dt if nota.firmado_at else '—' }}
+        </div>
+      </div>
+      <a href="{{ url_for('firma.nueva_correccion', nota_tipo=nota_tipo, nota_id=nota.id) }}"
+         class="btn btn-sm btn-outline-warning">
+        <i class="bi bi-pencil me-1"></i>Agregar corrección
+      </a>
+    </div>
+  </div>
+  {# Mostrar correcciones si las hay #}
+  {% set correcciones = nota|correcciones_de(nota_tipo) %}
+  {% if correcciones %}
+    {% for corr in correcciones %}
+    <div class="mt-2 p-2 rounded border border-warning-subtle bg-warning-subtle">
+      <div class="d-flex align-items-start gap-2">
+        <i class="bi bi-pencil-square text-warning fs-5 mt-1"></i>
+        <div class="flex-grow-1">
+          <div class="fw-semibold small">Corrección — {{ corr.created_at|local_dt if corr.created_at else '—' }}</div>
+          <div class="text-muted" style="font-size:.78rem;">
+            <strong>Motivo:</strong> {{ corr.motivo }}
+          </div>
+          <div class="mt-1 small">{{ corr.contenido }}</div>
+          {% if corr.firmado %}
+          <div class="text-success" style="font-size:.75rem;">
+            <i class="bi bi-patch-check-fill me-1"></i>
+            Firmado por {{ corr.firmado_por.nombre_completo if corr.firmado_por else '—' }}
+            · {{ corr.firmado_at|local_dt if corr.firmado_at else '—' }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% endif %}
+{% elif nota %}
+  <div class="mt-3">
+    <button type="button" class="btn btn-sm btn-outline-primary"
+            onclick="abrirModalFirma('{{ nota_tipo }}', '{{ nota.id }}')">
+      <i class="bi bi-pen me-1"></i>Firmar nota
+    </button>
+    <span class="text-muted small ms-2">
+      <i class="bi bi-clock me-1"></i>Sin firmar
+    </span>
+  </div>
+{% endif %}
+{% endmacro %}
+
+
+{% macro firma_modal() %}
+<!-- Modal PIN de Firma -->
+<div class="modal fade" id="modalFirma" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title">
+          <i class="bi bi-shield-lock me-2 text-primary"></i>Firmar nota
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Ingresa tu PIN de firma para confirmar.</p>
+        <input type="password" id="pinFirmaInput" class="form-control text-center fs-4 letter-spacing-2"
+               inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="••••">
+        <div id="firmaError" class="text-danger small mt-2 d-none"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-brand btn-sm" id="btnConfirmarFirma">
+          <i class="bi bi-pen me-1"></i>Firmar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let _firmaNotipoActual = null;
+let _firmaIdActual = null;
+
+function abrirModalFirma(tipo, id) {
+  _firmaNotipoActual = tipo;
+  _firmaIdActual = id;
+  document.getElementById('pinFirmaInput').value = '';
+  document.getElementById('firmaError').classList.add('d-none');
+  new bootstrap.Modal(document.getElementById('modalFirma')).show();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('btnConfirmarFirma').addEventListener('click', async function() {
+    const pin = document.getElementById('pinFirmaInput').value.trim();
+    const errEl = document.getElementById('firmaError');
+    errEl.classList.add('d-none');
+    if (!pin) { errEl.textContent = 'Ingresa tu PIN.'; errEl.classList.remove('d-none'); return; }
+
+    const resp = await fetch('/firma/firmar-nota', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': document.querySelector('meta[name=csrf-token]')?.content || ''
+      },
+      body: JSON.stringify({ nota_tipo: _firmaNotipoActual, nota_id: _firmaIdActual, pin })
+    });
+    const data = await resp.json();
+    if (data.ok) {
+      bootstrap.Modal.getInstance(document.getElementById('modalFirma')).hide();
+      location.reload();
+    } else {
+      errEl.textContent = data.error || 'Error al firmar.';
+      errEl.classList.remove('d-none');
+    }
+  });
+
+  document.getElementById('pinFirmaInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') document.getElementById('btnConfirmarFirma').click();
+  });
+
+  // Auto-abrir modal si viene de guardar (_firma en URL)
+  const _firmaParam = new URLSearchParams(window.location.search).get('_firma');
+  if (_firmaParam) {
+    const btn = document.querySelector('[onclick^="abrirModalFirma"]');
+    if (btn) {
+      // Pequeño delay para que Bootstrap esté listo
+      setTimeout(() => btn.click(), 400);
+    }
+    // Limpiar el parámetro de la URL sin recargar
+    const url = new URL(window.location);
+    url.searchParams.delete('_firma');
+    history.replaceState({}, '', url);
+  }
+});
+</script>
+{% endmacro %}

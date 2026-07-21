@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Bitácoras — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-journal-check me-2" style="color: var(--brand-blue);"></i>Bitácoras
+  </h2>
+  <div class="d-flex gap-2">
+    {% if current_user.has_permission('manage_bitacoras') %}
+    {% if current_user.role.name in ('admin', 'jefe_enfermeria') %}
+    <a href="{{ url_for('bitacoras.estadisticas') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-bar-chart-line me-1"></i>Estadísticas
+    </a>
+    {% endif %}
+    <a href="{{ url_for('bitacoras.panel') }}" class="btn btn-outline-danger btn-sm">
+      <i class="bi bi-exclamation-triangle me-1"></i>Panel de control
+    </a>
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Reporte mensual
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        {% for anio, mes, mes_nombre in meses_reporte %}
+        <li>
+          <a class="dropdown-item" target="_blank"
+             href="{{ url_for('bitacoras.reporte_mensual', anio=anio, mes=mes) }}">
+            {{ mes_nombre }} {{ anio }}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <a href="{{ url_for('bitacoras.admin') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-sliders me-1"></i>Asignaciones
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+{% if not bitacoras %}
+<div class="alert alert-warning">
+  No tienes bitácoras asignadas. Solicita al administrador que te asigne las bitácoras correspondientes.
+</div>
+{% else %}
+
+{# Banner de estado — solo para usuarios responsables (no supervisores) #}
+{% if not es_supervisor %}
+  {% if pendientes_hoy %}
+  <div class="alert alert-danger d-flex gap-2 align-items-center mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+    <div>
+      <strong>Tienes {{ pendientes_hoy | length }} bitácora(s) pendiente(s) de hoy.</strong>
+      Llénalas antes de finalizar tu turno.
+    </div>
+  </div>
+  {% elif not pendientes_otro %}
+  <div class="alert alert-success d-flex gap-2 align-items-center mb-4" role="alert">
+    <i class="bi bi-check-circle-fill fs-5"></i>
+    <div>Todas tus bitácoras de hoy están al día.</div>
+  </div>
+  {% endif %}
+{% else %}
+  {# Vista supervisor: solo informativo si hay sin registrar #}
+  {% if sin_registro %}
+  <div class="alert alert-secondary d-flex gap-2 align-items-center mb-4" role="alert">
+    <i class="bi bi-info-circle fs-5"></i>
+    <div>{{ sin_registro | length }} bitácora(s) sin registro en el período actual.</div>
+  </div>
+  {% endif %}
+{% endif %}
+
+{% set areas = bitacoras | map(attribute='area') | unique | list %}
+{% for area in areas %}
+<h5 class="text-uppercase fw-bold mt-4 mb-3" style="color: var(--brand-gray); font-size: 0.85rem; letter-spacing: 0.06em;">
+  <i class="bi bi-building-fill me-1" style="color: var(--brand-blue);"></i>{{ area.replace('_',' ').title() }}
+</h5>
+<div class="row g-3 mb-2">
+  {% for b in bitacoras if b.area == area %}
+  {% set pendiente_hoy  = b.id in pendientes_hoy %}
+  {% set pendiente_otro = b.id in pendientes_otro %}
+  {% set sin_reg        = b.id in sin_registro %}
+  <div class="col-md-4 col-lg-3">
+    <div class="card h-100 {% if pendiente_hoy %}border-danger{% elif pendiente_otro %}border-warning{% endif %}"
+         style="{% if pendiente_hoy or pendiente_otro %}border-width:2px;{% endif %}">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex flex-wrap justify-content-between align-items-start mb-2 gap-1">
+          <span class="badge bg-secondary small">{{ b.clave }}</span>
+          <div class="d-flex gap-1 flex-wrap justify-content-end">
+            {# Badge frecuencia #}
+            {% if b.frecuencia == 'semanal' %}
+            <span class="badge bg-info text-dark" style="font-size:0.7rem;">Semanal</span>
+            {% elif b.frecuencia == 'mensual' %}
+            <span class="badge bg-secondary" style="font-size:0.7rem;">Mensual</span>
+            {% elif b.frecuencia == 'evento' %}
+            <span class="badge bg-light text-muted border" style="font-size:0.7rem;">Por evento</span>
+            {% endif %}
+            {# Badge estado #}
+            {% if pendiente_hoy %}
+            <span class="badge bg-danger"><i class="bi bi-clock me-1"></i>Pendiente hoy</span>
+            {% elif pendiente_otro %}
+            <span class="badge bg-warning text-dark"><i class="bi bi-calendar-x me-1"></i>No es tu turno</span>
+            {% elif sin_reg %}
+            <span class="badge bg-light text-muted border"><i class="bi bi-dash-circle me-1"></i>Sin registro</span>
+            {% else %}
+            <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>Al día</span>
+            {% endif %}
+            {% if b.doble_firma %}
+            <span class="badge bg-info" title="Requiere doble firma">
+              <i class="bi bi-person-check"></i>
+            </span>
+            {% endif %}
+          </div>
+        </div>
+        <h6 class="fw-bold mb-1" style="color: var(--brand-gray);">{{ b.nombre }}</h6>
+        <p class="text-muted small mb-3">
+          <i class="bi bi-calendar3 me-1"></i>
+          {{ conteos.get(b.id, 0) }} registro(s) este mes
+        </p>
+        <div class="mt-auto d-flex gap-2">
+          <a href="{{ url_for('bitacoras.nuevo_registro', bitacora_id=b.id) }}"
+             class="btn {% if pendiente_hoy %}btn-danger{% else %}btn-brand{% endif %} btn-sm flex-grow-1">
+            <i class="bi bi-plus-lg me-1"></i>Nuevo
+          </a>
+          <a href="{{ url_for('bitacoras.detalle', bitacora_id=b.id) }}"
+             class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-clock-history"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

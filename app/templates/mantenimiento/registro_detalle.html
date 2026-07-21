@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Registro de Mantenimiento{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-clipboard2-check me-2"></i>Registro de mantenimiento</h4>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('mantenimiento.registro_pdf', registro_id=reg.id) }}"
+       class="btn btn-outline-danger btn-sm" target="_blank">
+      <i class="bi bi-file-earmark-pdf"></i> PDF
+    </a>
+    <a href="{{ url_for('mantenimiento.registros') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Historial
+    </a>
+    {% if current_user.has_permission('manage_mantenimiento') %}
+    <form method="POST" action="{{ url_for('mantenimiento.registro_eliminar', registro_id=reg.id) }}"
+          onsubmit="return confirm('¿Eliminar este registro? Se borrarán también sus fotos y aprobaciones.')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  {# Datos #}
+  <div class="col-md-7">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Datos del registro</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th style="width:35%">Fecha</th><td>{{ reg.fecha.strftime('%d/%m/%Y') }}</td></tr>
+          <tr><th>Área / Equipo</th><td>{{ reg.area_nombre }}</td></tr>
+          <tr><th>Plan</th><td>{{ reg.plan.nombre if reg.plan else '—' }}</td></tr>
+          <tr><th>Tipo</th>
+            <td>
+              {% if reg.tipo == 'programado' %}
+              <span class="badge bg-primary">Programado</span>
+              {% else %}
+              <span class="badge bg-secondary">No programado</span>
+              {% endif %}
+            </td>
+          </tr>
+          <tr><th>Estado</th>
+            <td>
+              {% if reg.estado == 'completado' %}
+              <span class="badge bg-success">Completado</span>
+              {% else %}
+              <span class="badge bg-warning text-dark">Con observaciones</span>
+              {% endif %}
+            </td>
+          </tr>
+          <tr><th>Realizado por</th><td>{{ reg.realizado_por.nombre_completo if reg.realizado_por else '—' }}</td></tr>
+          <tr><th>Registrado el</th><td>{{ reg.created_at | local_dt('%d/%m/%Y %H:%M') if reg.created_at else '—' }}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    {% if reg.observaciones %}
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Observaciones</div>
+      <div class="card-body">
+        <pre class="mb-0" style="white-space:pre-wrap; font-family:inherit;">{{ reg.observaciones }}</pre>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Plan instrucciones #}
+    {% if reg.plan and reg.plan.instrucciones %}
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Instrucciones del plan</div>
+      <div class="card-body text-muted small">
+        <pre style="white-space:pre-wrap; font-family:inherit;">{{ reg.plan.instrucciones }}</pre>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Aprobaciones #}
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Aprobaciones</span>
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse"
+                data-bs-target="#aprobarForm">
+          <i class="bi bi-pen"></i> Agregar
+        </button>
+      </div>
+      <div class="card-body">
+        {% set aps = reg.aprobaciones.all() %}
+        {% if aps %}
+        <ul class="list-unstyled mb-3">
+          {% for ap in aps %}
+          <li class="mb-1">
+            <i class="bi bi-check-circle-fill text-success"></i>
+            <strong>{{ ap.aprobador.nombre_completo if ap.aprobador else '—' }}</strong>
+            <span class="badge bg-light text-dark border ms-1">{{ ap.rol }}</span>
+            <span class="text-muted small ms-1">{{ ap.fecha.strftime('%d/%m/%Y %H:%M') if ap.fecha else '' }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted small mb-3">Sin aprobaciones aún.</p>
+        {% endif %}
+
+        <div class="collapse" id="aprobarForm">
+          <form method="post" action="{{ url_for('mantenimiento.registro_aprobar', registro_id=reg.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-2">
+              <div class="col-md-8">
+                <select name="rol" class="form-select form-select-sm">
+                  <option value="jefe_mantenimiento">Jefe de Mantenimiento</option>
+                  <option value="responsable_sanitario">Responsable Sanitario</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <button type="submit" class="btn btn-success btn-sm w-100">Aprobar</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# Evidencia #}
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Evidencia ({{ reg.fotos.count() }})</span>
+        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse"
+                data-bs-target="#fotoForm">
+          <i class="bi bi-paperclip"></i> Agregar evidencia
+        </button>
+      </div>
+      <div class="card-body">
+        {# Upload form #}
+        <div class="collapse mb-3" id="fotoForm">
+          <form method="post" enctype="multipart/form-data"
+                action="{{ url_for('mantenimiento.registro_foto', registro_id=reg.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-2">
+              <div class="col-md-5">
+                <select name="tipo_foto" class="form-select form-select-sm">
+                  <option value="general">General</option>
+                  <option value="antes">Antes</option>
+                  <option value="despues">Después</option>
+                </select>
+              </div>
+              <div class="col-md-7">
+                <input type="file" name="foto" class="form-control form-control-sm"
+                       accept="image/*,application/pdf,.pdf" required>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-success btn-sm w-100">Subir</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        {# Galería #}
+        {% set fotos = reg.fotos.all() %}
+        {% if fotos %}
+        <div class="row g-2">
+          {% for foto in fotos %}
+          {% set ext = foto.filename.rsplit('.', 1)[-1]|lower %}
+          <div class="col-6">
+            <a href="{{ url_for('mantenimiento.registro_foto_ver', foto_id=foto.id) }}"
+               target="_blank" class="text-decoration-none">
+              {% if ext == 'pdf' %}
+              <div class="border rounded shadow-sm d-flex flex-column align-items-center justify-content-center bg-light text-danger"
+                   style="height:120px; width:100%;">
+                <i class="bi bi-file-earmark-pdf" style="font-size:2rem;"></i>
+                <span class="small text-dark mt-1">PDF</span>
+              </div>
+              {% else %}
+              <img src="{{ url_for('mantenimiento.registro_foto_ver', foto_id=foto.id) }}"
+                   class="img-fluid rounded shadow-sm"
+                   style="height:120px; width:100%; object-fit:cover;"
+                   alt="foto">
+              {% endif %}
+            </a>
+            <div class="text-center mt-1">
+              <span class="badge bg-light text-dark border small">{{ foto.tipo }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small text-center py-3">Sin fotos.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

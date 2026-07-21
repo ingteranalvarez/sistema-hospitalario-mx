@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consentimientos — {{ hms_org_name }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f8f9fa; }
+    .doc-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); margin-bottom: 1.5rem; }
+    .doc-header { background: #08A7E3; color: #fff; border-radius: 12px 12px 0 0; padding: 1rem 1.25rem; }
+    .doc-body { padding: 1.25rem; font-size: .92rem; line-height: 1.7; }
+    .hero { background: linear-gradient(135deg, #08A7E3, #0066cc); color: #fff; padding: 2rem 1rem; text-align: center; border-radius: 0 0 20px 20px; margin-bottom: 2rem; }
+    .firma-box { background: #fff3cd; border-left: 4px solid #ffc107; padding: .75rem 1rem; border-radius: 4px; font-size: .85rem; }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+
+<div class="hero">
+  <h4 class="fw-bold mb-1">{{ hms_org_name }}</h4>
+  <p class="mb-1 opacity-90" style="font-size:.85rem;">{{ hms_org_legal_name }}</p>
+  <h5 class="fw-semibold mb-0 mt-2">Consentimientos Informados</h5>
+  {% if expediente %}
+  <p class="mb-0 mt-1 opacity-75" style="font-size:.8rem;">{{ expediente.numero }} — {{ paciente.nombre_completo }}</p>
+  {% endif %}
+</div>
+
+<div class="container" style="max-width: 800px;">
+
+  {% if fc %}
+  <div class="firma-box mb-4 no-print">
+    <i class="bi bi-patch-check-fill text-success me-2"></i>
+    <strong>Documentos firmados</strong> el {{ fc.signed_at.strftime('%d/%m/%Y %H:%M') }}
+    por {{ fc.nombre_firmante }} ({{ fc.parentesco }})
+  </div>
+  {% else %}
+  <div class="alert alert-info no-print mb-4">
+    <i class="bi bi-info-circle me-1"></i>
+    Lee los documentos con calma. Al llegar a recepción, firmarás una sola vez para aceptar todos.
+  </div>
+  {% endif %}
+
+  {# ─── Consentimiento de Hospitalización ─────────────────────────────── #}
+  <div class="doc-card">
+    <div class="doc-header">
+      <i class="bi bi-file-earmark-check me-2"></i>
+      <strong>1. Consentimiento de Hospitalización</strong>
+    </div>
+    <div class="doc-body">
+      <p>Yo, <strong>{{ paciente.nombre_completo | upper }}</strong>, de
+      <strong>{{ paciente.edad ~ ' años' if paciente.edad else '___' }}</strong> de edad,
+      por medio del presente documento manifiesto lo siguiente:</p>
+
+      <p><strong>OTORGO MI CONSENTIMIENTO</strong> para ser admitido(a) como paciente en el
+      <strong>{{ hms_org_name|upper }}</strong> ({{ hms_org_legal_name }}), ubicado en
+      Guadalajara, Jalisco, México, para el diagnóstico y tratamiento de la condición que motivó mi ingreso.</p>
+
+      <p>Declaro haber sido informado(a) de manera clara y comprensible sobre mi estado de salud,
+      el diagnóstico presuntivo, el plan de hospitalización propuesto, los beneficios esperados,
+      los riesgos y posibles complicaciones, así como las alternativas de tratamiento disponibles.
+      Tuve la oportunidad de formular todas las preguntas necesarias, las cuales fueron respondidas
+      satisfactoriamente por el médico tratante.</p>
+
+      <p>Entiendo que puedo revocar el presente consentimiento en cualquier momento antes de que se
+      realice el procedimiento, sin que ello afecte la calidad de la atención médica que debo recibir.</p>
+
+      <p>Este consentimiento se otorga en cumplimiento con la Ley General de Salud, la
+      NOM-004-SSA3-2012 y la NOM-024-SSA3-2012.</p>
+    </div>
+  </div>
+
+  {# ─── Consentimiento de Anestesia ────────────────────────────────────── #}
+  <div class="doc-card">
+    <div class="doc-header">
+      <i class="bi bi-file-earmark-check me-2"></i>
+      <strong>2. Consentimiento de Sedación y/o Anestesia</strong>
+    </div>
+    <div class="doc-body">
+      <p><strong>OTORGO MI CONSENTIMIENTO</strong> para la aplicación de sedación y/o anestesia
+      (general, regional o local) que sea necesaria para la realización del procedimiento indicado.</p>
+
+      <p>He sido informado(a) por el médico anestesiólogo sobre:</p>
+      <ul>
+        <li>El tipo de anestesia recomendado para mi procedimiento</li>
+        <li>Los efectos, riesgos, molestias y posibles complicaciones</li>
+        <li>El proceso de recuperación post-anestésica</li>
+        <li>Las alternativas anestésicas disponibles</li>
+      </ul>
+
+      <p>Reconozco que existe un riesgo inherente a cualquier tipo de anestesia, incluyendo reacciones
+      alérgicas y otras complicaciones, que puede aumentar según mis antecedentes médicos. He comunicado
+      al equipo de anestesiología todos mis antecedentes médicos relevantes, alergias y medicamentos actuales.</p>
+
+      <p>Comprendo que durante el procedimiento, el tipo de anestesia podrá ser modificado por el
+      anestesiólogo si las circunstancias clínicas así lo requieren.</p>
+    </div>
+  </div>
+
+  {# ─── Consentimiento para Procedimiento ─────────────────────────────── #}
+  <div class="doc-card">
+    <div class="doc-header">
+      <i class="bi bi-file-earmark-check me-2"></i>
+      <strong>3. Consentimiento para Procedimiento Médico-Quirúrgico</strong>
+    </div>
+    <div class="doc-body">
+      <p><strong>OTORGO MI CONSENTIMIENTO</strong> para la realización del procedimiento médico
+      y/o quirúrgico indicado por mi médico tratante.</p>
+
+      <p>Declaro que he sido informado(a) sobre:</p>
+      <ul>
+        <li>La naturaleza del procedimiento a realizarse</li>
+        <li>El diagnóstico que justifica el procedimiento</li>
+        <li>Los beneficios esperados del tratamiento</li>
+        <li>Los riesgos y complicaciones posibles, incluyendo las infrecuentes pero graves</li>
+        <li>Las alternativas terapéuticas disponibles</li>
+        <li>Las consecuencias de no realizarse el procedimiento</li>
+      </ul>
+
+      <p>He tenido la oportunidad de formular preguntas, las cuales fueron respondidas a mi entera
+      satisfacción. Mi decisión es voluntaria, libre y sin coerción de ningún tipo.</p>
+
+      <p>Autorizo al equipo médico a tomar las medidas que considere necesarias en caso de complicaciones
+      imprevistas durante el procedimiento, siempre en beneficio de mi salud.</p>
+    </div>
+  </div>
+
+  {# ─── Aviso de No Consentimiento (referencia) ────────────────────────── #}
+  <div class="doc-card">
+    <div class="doc-header bg-secondary">
+      <i class="bi bi-file-earmark-text me-2"></i>
+      <strong>4. Formato de No Consentimiento Informado (Referencia)</strong>
+    </div>
+    <div class="doc-body">
+      <p class="text-muted small">
+        <i class="bi bi-info-circle me-1"></i>
+        Este documento aplica únicamente si el paciente decide <strong>no</strong> aceptar la
+        hospitalización o el procedimiento propuesto. Si usted está firmando los documentos anteriores,
+        este formato <strong>no aplica</strong> en su caso.
+      </p>
+      <p>En caso de negativa, el paciente declara haber sido informado sobre los riesgos de no recibir
+      el tratamiento recomendado, asumiendo la responsabilidad de esta decisión y liberando al
+      {{ hms_org_name }} y su personal de toda responsabilidad derivada de dicha negativa.</p>
+    </div>
+  </div>
+
+  {# ─── Aviso de Privacidad ─────────────────────────────────────────────── #}
+  <div class="doc-card">
+    <div class="doc-header" style="background: #6c757d;">
+      <i class="bi bi-shield-check me-2"></i>
+      <strong>5. Aviso de Privacidad (Resumen)</strong>
+    </div>
+    <div class="doc-body">
+      <p>En cumplimiento con la <strong>Ley Federal de Protección de Datos Personales en Posesión de
+      los Particulares</strong>, el <strong>{{ hms_org_name }}</strong> (Unidad Colpo-Laparoscópica
+      Láser S.C.) informa que los datos personales y de salud recabados serán utilizados exclusivamente para:</p>
+      <ul>
+        <li>La prestación de servicios médicos y hospitalarios</li>
+        <li>La integración del expediente clínico conforme a la NOM-004-SSA3-2012</li>
+        <li>Fines estadísticos internos (sin identificación personal)</li>
+        <li>El cumplimiento de obligaciones legales ante autoridades sanitarias</li>
+      </ul>
+      <p>Sus datos no serán compartidos con terceros salvo obligación legal. Puede ejercer sus
+      derechos ARCO (Acceso, Rectificación, Cancelación y Oposición) contactando directamente al hospital.</p>
+    </div>
+  </div>
+
+  <div class="text-center text-muted no-print mb-5" style="font-size:.8rem;">
+    <i class="bi bi-hospital me-1"></i>{{ hms_org_name }} · Guadalajara, Jalisco<br>
+    Este documento es solo de consulta. La firma oficial se realiza en el sistema hospitalario.
+  </div>
+
+</div>
+</body>
+</html>

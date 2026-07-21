@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ hms_org_name }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ hms_icon_url }}">
+
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+  <style>
+    :root {
+      --brand-blue:  #08A7E3;
+      --brand-green: #A4CC44;
+      --brand-gray:  #6E6E6E;
+      --sidebar-bg:  #1f2937;
+    }
+    body {
+      font-size: 16px;
+      background-color: #f4f6f9;
+    }
+    /* Navbar blanco con borde inferior */
+    .navbar-top {
+      background-color: #ffffff;
+      border-bottom: 2px solid var(--brand-blue);
+    }
+    .navbar-logo {
+      height: 42px;
+      width: auto;
+    }
+    .btn {
+      font-size: 1rem;
+      padding: 0.5rem 1.2rem;
+    }
+    .btn-brand {
+      background-color: var(--brand-blue);
+      border-color: var(--brand-blue);
+      color: #fff;
+    }
+    .btn-brand:hover {
+      background-color: #0690c4;
+      border-color: #0690c4;
+      color: #fff;
+    }
+    /* Sidebar oscuro */
+    .sidebar {
+      min-height: calc(100vh - 62px);
+      background-color: var(--sidebar-bg);
+    }
+    .sidebar .nav-link {
+      color: #cbd5e1;
+      font-size: 1rem;
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      margin-bottom: 2px;
+    }
+    .sidebar .nav-link:hover {
+      background-color: rgba(8,167,227,0.15);
+      color: #ffffff;
+    }
+    .sidebar .nav-link.active {
+      background-color: var(--brand-blue);
+      color: #ffffff;
+    }
+    .sidebar .nav-link.sidebar-submenu {
+      margin-left: 1.35rem;
+      margin-right: 0.4rem;
+      padding: 0.48rem 0.75rem 0.48rem 1rem;
+      font-size: 0.9rem;
+      color: #94a3b8;
+      background-color: rgba(15, 23, 42, 0.28);
+      border-left: 2px solid rgba(148, 163, 184, 0.35);
+    }
+    .sidebar .nav-link.sidebar-submenu:hover {
+      background-color: rgba(8,167,227,0.12);
+      color: #e2e8f0;
+      border-left-color: rgba(8,167,227,0.75);
+    }
+    .sidebar .nav-link.sidebar-submenu.active {
+      background-color: var(--brand-blue);
+      color: #ffffff;
+      border-left-color: #7dd3fc;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+    .sidebar .nav-link.sidebar-submenu i {
+      width: 18px;
+      color: #7dd3fc;
+    }
+    .sidebar .nav-link.sidebar-submenu.active i {
+      color: #ffffff;
+    }
+    .sidebar .nav-link i {
+      width: 22px;
+      text-align: center;
+      margin-right: 8px;
+    }
+    .sidebar-section-label {
+      color: #64748b;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.5rem 1rem 0.25rem;
+    }
+    .main-content {
+      padding: 1.5rem;
+    }
+    .card {
+      border: none;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .card-header {
+      background-color: var(--brand-blue);
+      color: white;
+      border-radius: 10px 10px 0 0 !important;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .alert {
+      font-size: 1rem;
+    }
+    /* Búsqueda rápida */
+    .search-input {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .search-input:focus {
+      border-color: var(--brand-blue);
+      box-shadow: 0 0 0 3px rgba(8,167,227,0.15);
+    }
+    /* ── Mobile overrides ── */
+    @media (max-width: 767.98px) {
+      .main-content { padding: 1rem 0.75rem; }
+      .card-header  { font-size: 1rem; }
+      .btn          { font-size: 0.95rem; padding: 0.45rem 0.9rem; }
+      /* Tablas: fuente más pequeña en móvil para caber mejor */
+      .table        { font-size: 0.85rem; }
+      /* Botones de acción en cards: ancho completo */
+      .btn-group-mobile { display: flex; flex-direction: column; gap: 0.5rem; }
+    }
+  </style>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+  <!-- Navbar superior -->
+  <nav class="navbar navbar-top px-3 py-2">
+    <div class="container-fluid">
+      <a href="{{ url_for('main.dashboard') }}">
+        <img src="{{ hms_logo_url }}"
+             alt="{{ hms_org_name }}" class="navbar-logo">
+      </a>
+
+      {% if current_user.is_authenticated %}
+      <div class="d-flex align-items-center gap-2">
+        <!-- Hamburguesa solo en móvil -->
+        <button class="btn btn-outline-secondary d-md-none" type="button"
+                data-bs-toggle="offcanvas" data-bs-target="#sidebarMobile">
+          <i class="bi bi-list"></i>
+        </button>
+
+        <!-- Búsqueda rápida de paciente (oculta en móvil, visible md+) -->
+        <form class="d-none d-md-flex" action="{{ url_for('patients.list_patients') }}" method="GET">
+          <input class="form-control search-input me-2" type="search" name="q"
+                 placeholder="Buscar paciente..." style="width: 200px;">
+          <button class="btn btn-brand" type="submit">
+            <i class="bi bi-search"></i>
+          </button>
+        </form>
+
+        <div class="dropdown">
+          <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+            <i class="bi bi-person-circle me-1"></i>
+            {{ current_user.nombre_completo.split()[0] }}
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><span class="dropdown-item-text text-muted small">
+              {{ current_user.role.name | replace('_', ' ') | upper }}
+            </span></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <a class="dropdown-item" href="{{ url_for('auth.logout') }}">
+                <i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </nav>
+
+  {% if current_user.is_authenticated %}
+
+  <!-- Offcanvas sidebar para móvil -->
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="sidebarMobile"
+       style="background-color: var(--sidebar-bg); width: 260px;">
+    <div class="offcanvas-header border-bottom border-secondary">
+      <h6 class="offcanvas-title text-white fw-semibold">Menú</h6>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body p-2">
+      <!-- Búsqueda rápida en móvil -->
+      <form class="d-flex mb-3 mt-1" action="{{ url_for('patients.list_patients') }}" method="GET">
+        <input class="form-control search-input me-2" type="search" name="q"
+               placeholder="Buscar paciente...">
+        <button class="btn btn-brand" type="submit"><i class="bi bi-search"></i></button>
+      </form>
+      <ul class="nav flex-column">
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}"
+             href="{{ url_for('main.dashboard') }}">
+            <i class="bi bi-speedometer2"></i> Inicio
+          </a>
+        </li>
+        {% if current_user.has_permission('view_patient') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'patients' %}active{% endif %}"
+             href="{{ url_for('patients.list_patients') }}">
+            <i class="bi bi-people"></i> Pacientes
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'medicos' %}active{% endif %}"
+             href="{{ url_for('medicos.list_medicos') }}">
+            <i class="bi bi-person-badge"></i> Médicos
+          </a>
+        </li>
+        {% endif %}
+        {% if current_user.has_permission('view_stock') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'inventario' %}active{% endif %}"
+             href="{{ url_for('inventario.list_productos') }}">
+            <i class="bi bi-box-seam"></i> Inventario
+          </a>
+        </li>
+        {% endif %}
+        {% if current_user.has_permission('view_encounter') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'internamientos' %}active{% endif %}"
+             href="{{ url_for('internamientos.list_internamientos') }}">
+            <i class="bi bi-clipboard2-pulse"></i> Internamientos
+          </a>
+        </li>
+        {% endif %}
+        {% if current_user.has_permission('generate_bill') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}"
+             href="{{ url_for('internamientos.list_internamientos') }}">
+            <i class="bi bi-receipt"></i> Facturación
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('agenda-cirugias') and current_user.has_permission('view_agenda_cirugias') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'agenda_cir' %}active{% endif %}"
+             href="{{ url_for('agenda_cir.index') }}">
+            <i class="bi bi-scissors"></i> Agenda Cirugías
+          </a>
+        </li>
+        {% if current_user.has_role('admin') and request.blueprint == 'agenda_cir' %}
+        <li class="nav-item">
+          <a class="nav-link sidebar-submenu {% if request.endpoint == 'agenda_cir.configuracion' %}active{% endif %}"
+             href="{{ url_for('agenda_cir.configuracion') }}">
+            <i class="bi bi-whatsapp"></i> Config. Bot WhatsApp
+          </a>
+        </li>
+        {% endif %}
+        {% endif %}
+        {% if hms_module_enabled('agenda-consultas') and current_user.has_permission('view_agenda_consultas') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'agenda_con' %}active{% endif %}"
+             href="{{ url_for('agenda_con.index') }}">
+            <i class="bi bi-person-lines-fill"></i> Agenda Consultas
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('private-reception') and current_user.has_permission('view_private_reception') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'private_reception' %}active{% endif %}"
+             href="{{ url_for('private_reception.index') }}">
+            <i class="bi bi-person-vcard"></i> Recepción privada
+          </a>
+        </li>
+        {% if request.blueprint == 'private_reception' %}
+        <li class="nav-item">
+          <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.index' %}active{% endif %}"
+             href="{{ url_for('private_reception.index') }}">
+            <i class="bi bi-people"></i> Pacientes
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.agenda' %}active{% endif %}"
+             href="{{ url_for('private_reception.agenda') }}">
+            <i class="bi bi-calendar-week"></i> Agenda
+          </a>
+        </li>
+        {% if current_user.has_permission('manage_private_reception') %}
+        <li class="nav-item">
+          <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.paciente_nuevo' %}active{% endif %}"
+             href="{{ url_for('private_reception.paciente_nuevo') }}">
+            <i class="bi bi-person-plus"></i> Nueva paciente
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.consulta_nueva' %}active{% endif %}"
+             href="{{ url_for('private_reception.consulta_nueva') }}">
+            <i class="bi bi-calendar-plus"></i> Nuevo registro
+          </a>
+        </li>
+        {% endif %}
+        {% endif %}
+        {% endif %}
+        {% if hms_module_enabled('bitacoras') and (current_user.has_permission('fill_bitacoras') or current_user.has_permission('manage_bitacoras')) and not current_user.has_role('jefe_mantenimiento', 'tecnico_mantenimiento') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'bitacoras' and request.endpoint != 'bitacoras.supervision' %}active{% endif %}"
+             href="{{ url_for('bitacoras.hub') }}">
+            <i class="bi bi-journal-check"></i> Bitácoras
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('bitacoras') and current_user.has_permission('manage_bitacoras') and not current_user.has_role('jefe_mantenimiento', 'tecnico_mantenimiento') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'bitacoras.supervision' %}active{% endif %}"
+             href="{{ url_for('bitacoras.supervision') }}">
+            <i class="bi bi-clipboard2-check"></i> Supervisión
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('mantenimiento') and current_user.has_permission('manage_mantenimiento') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'mantenimiento' %}active{% endif %}"
+             href="{{ url_for('mantenimiento.dashboard') }}">
+            <i class="bi bi-tools"></i> Mantenimiento
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('bitacoras-control') and (current_user.has_permission('manage_mantenimiento') or current_user.has_permission('fill_mantenimiento')) %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'ctrl_bitacoras' %}active{% endif %}"
+             href="{{ url_for('ctrl_bitacoras.hub') }}">
+            <i class="bi bi-clipboard2-check"></i> Control Operativo
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('aprobaciones') and (current_user.has_permission('aprobar_sanitario') or current_user.has_permission('aprobar_jefe_mant')) %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'aprobaciones' %}active{% endif %}"
+             href="{{ url_for('aprobaciones.bandeja') }}">
+            <i class="bi bi-check2-square"></i> Aprobaciones
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('solicitudes') and current_user.has_permission('view_solicitudes') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'solicitudes' %}active{% endif %}"
+             href="{{ url_for('solicitudes.lista') }}">
+            <i class="bi bi-capsule"></i> Solicitudes
+            <span class="badge bg-danger ms-1 d-none" id="badge-solicitudes">0</span>
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('controlled-medicines') and current_user.has_permission('manage_medicamentos_controlados') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'medicamentos_controlados' %}active{% endif %}"
+             href="{{ url_for('medicamentos_controlados.index') }}">
+            <i class="bi bi-prescription2"></i> Medicamentos Controlados
+          </a>
+        </li>
+        {% endif %}
+        {% if current_user.has_permission('manage_users') or current_user.has_permission('view_audit') or current_user.has_role('admin') %}
+        <li class="nav-item mt-3">
+          <span class="sidebar-section-label">Administración</span>
+        </li>
+        {% endif %}
+        {% if current_user.has_permission('manage_users') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'users' %}active{% endif %}"
+             href="{{ url_for('users.list_users') }}">
+            <i class="bi bi-people-fill"></i> Usuarios
+          </a>
+        </li>
+        {% endif %}
+        {% if current_user.has_permission('view_audit') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'auditoria' %}active{% endif %}"
+             href="{{ url_for('auditoria.list_logs') }}">
+            <i class="bi bi-shield-check"></i> Auditoría
+          </a>
+        </li>
+        {% endif %}
+        {% if hms_module_enabled('web') and current_user.has_role('admin') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.blueprint == 'web' %}active{% endif %}"
+             href="{{ url_for('web.blog_list') }}">
+            <i class="bi bi-globe"></i> Sitio web
+          </a>
+        </li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="container-fluid">
+    <div class="row">
+
+      <!-- Sidebar -->
+      <nav class="col-md-2 d-none d-md-block sidebar py-3 px-2">
+        <ul class="nav flex-column">
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}"
+               href="{{ url_for('main.dashboard') }}">
+              <i class="bi bi-speedometer2"></i> Inicio
+            </a>
+          </li>
+          {% if current_user.has_permission('view_patient') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'patients' %}active{% endif %}"
+               href="{{ url_for('patients.list_patients') }}">
+              <i class="bi bi-people"></i> Pacientes
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'medicos' %}active{% endif %}"
+               href="{{ url_for('medicos.list_medicos') }}">
+              <i class="bi bi-person-badge"></i> Médicos
+            </a>
+          </li>
+          {% endif %}
+          {% if current_user.has_permission('view_stock') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'inventario' %}active{% endif %}"
+               href="{{ url_for('inventario.list_productos') }}">
+              <i class="bi bi-box-seam"></i> Inventario
+            </a>
+          </li>
+          {% endif %}
+          {% if current_user.has_permission('view_encounter') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'internamientos' %}active{% endif %}"
+               href="{{ url_for('internamientos.list_internamientos') }}">
+              <i class="bi bi-clipboard2-pulse"></i> Internamientos
+            </a>
+          </li>
+          {% endif %}
+          {% if current_user.has_permission('generate_bill') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}"
+               href="{{ url_for('internamientos.list_internamientos') }}">
+              <i class="bi bi-receipt"></i> Facturación
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('agenda-cirugias') and current_user.has_permission('view_agenda_cirugias') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'agenda_cir' %}active{% endif %}"
+               href="{{ url_for('agenda_cir.index') }}">
+              <i class="bi bi-scissors"></i> Agenda Cirugías
+            </a>
+          </li>
+          {% if current_user.has_role('admin') and request.blueprint == 'agenda_cir' %}
+          <li class="nav-item">
+            <a class="nav-link sidebar-submenu {% if request.endpoint == 'agenda_cir.configuracion' %}active{% endif %}"
+               href="{{ url_for('agenda_cir.configuracion') }}">
+              <i class="bi bi-whatsapp"></i> Config. Bot WhatsApp
+            </a>
+          </li>
+          {% endif %}
+          {% endif %}
+          {% if hms_module_enabled('agenda-consultas') and current_user.has_permission('view_agenda_consultas') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'agenda_con' %}active{% endif %}"
+               href="{{ url_for('agenda_con.index') }}">
+              <i class="bi bi-person-lines-fill"></i> Agenda Consultas
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('private-reception') and current_user.has_permission('view_private_reception') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'private_reception' %}active{% endif %}"
+               href="{{ url_for('private_reception.index') }}">
+              <i class="bi bi-person-vcard"></i> Recepción privada
+            </a>
+          </li>
+          {% if request.blueprint == 'private_reception' %}
+          <li class="nav-item">
+            <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.index' %}active{% endif %}"
+               href="{{ url_for('private_reception.index') }}">
+              <i class="bi bi-people"></i> Pacientes
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.agenda' %}active{% endif %}"
+               href="{{ url_for('private_reception.agenda') }}">
+              <i class="bi bi-calendar-week"></i> Agenda
+            </a>
+          </li>
+          {% if current_user.has_permission('manage_private_reception') %}
+          <li class="nav-item">
+            <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.paciente_nuevo' %}active{% endif %}"
+               href="{{ url_for('private_reception.paciente_nuevo') }}">
+              <i class="bi bi-person-plus"></i> Nueva paciente
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link sidebar-submenu {% if request.endpoint == 'private_reception.consulta_nueva' %}active{% endif %}"
+               href="{{ url_for('private_reception.consulta_nueva') }}">
+              <i class="bi bi-calendar-plus"></i> Nuevo registro
+            </a>
+          </li>
+          {% endif %}
+          {% endif %}
+          {% endif %}
+          {% if hms_module_enabled('bitacoras') and (current_user.has_permission('fill_bitacoras') or current_user.has_permission('manage_bitacoras')) and not current_user.has_role('jefe_mantenimiento', 'tecnico_mantenimiento') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'bitacoras' and request.endpoint != 'bitacoras.supervision' %}active{% endif %}"
+               href="{{ url_for('bitacoras.hub') }}">
+              <i class="bi bi-journal-check"></i> Bitácoras
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('bitacoras') and current_user.has_permission('manage_bitacoras') and not current_user.has_role('jefe_mantenimiento', 'tecnico_mantenimiento') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'bitacoras.supervision' %}active{% endif %}"
+               href="{{ url_for('bitacoras.supervision') }}">
+              <i class="bi bi-clipboard2-check"></i> Supervisión
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('mantenimiento') and current_user.has_permission('manage_mantenimiento') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'mantenimiento' %}active{% endif %}"
+               href="{{ url_for('mantenimiento.dashboard') }}">
+              <i class="bi bi-tools"></i> Mantenimiento
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('bitacoras-control') and (current_user.has_permission('manage_mantenimiento') or current_user.has_permission('fill_mantenimiento')) %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'ctrl_bitacoras' %}active{% endif %}"
+               href="{{ url_for('ctrl_bitacoras.hub') }}">
+              <i class="bi bi-clipboard2-check"></i> Control Operativo
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('aprobaciones') and (current_user.has_permission('aprobar_sanitario') or current_user.has_permission('aprobar_jefe_mant')) %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'aprobaciones' %}active{% endif %}"
+               href="{{ url_for('aprobaciones.bandeja') }}">
+              <i class="bi bi-check2-square"></i> Aprobaciones
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('solicitudes') and current_user.has_permission('view_solicitudes') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'solicitudes' %}active{% endif %}"
+               href="{{ url_for('solicitudes.lista') }}">
+              <i class="bi bi-capsule"></i> Solicitudes
+              <span class="badge bg-danger ms-1 d-none" id="badge-solicitudes-desktop">0</span>
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('controlled-medicines') and current_user.has_permission('manage_medicamentos_controlados') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'medicamentos_controlados' %}active{% endif %}"
+               href="{{ url_for('medicamentos_controlados.index') }}">
+              <i class="bi bi-prescription2"></i> Medicamentos Controlados
+            </a>
+          </li>
+          {% endif %}
+
+          {% if current_user.has_permission('manage_users') or current_user.has_permission('view_audit') or current_user.has_role('admin') %}
+          <li class="nav-item mt-3">
+            <span class="text-uppercase text-muted small px-3" style="font-size: 0.75rem;">Administración</span>
+          </li>
+          {% endif %}
+          {% if current_user.has_permission('manage_users') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'users' %}active{% endif %}"
+               href="{{ url_for('users.list_users') }}">
+              <i class="bi bi-people-fill"></i> Usuarios
+            </a>
+          </li>
+          {% endif %}
+          {% if current_user.has_permission('view_audit') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'auditoria' %}active{% endif %}"
+               href="{{ url_for('auditoria.list_logs') }}">
+              <i class="bi bi-shield-check"></i> Auditoría
+            </a>
+          </li>
+          {% endif %}
+          {% if hms_module_enabled('web') and current_user.has_role('admin') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.blueprint == 'web' %}active{% endif %}"
+               href="{{ url_for('web.blog_list') }}">
+              <i class="bi bi-globe"></i> Sitio web
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <!-- Contenido principal -->
+      <main class="col-md-10 ms-sm-auto main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show mt-2" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+
+    </div>
+  </div>
+
+  {% else %}
+    {% block auth_content %}{% endblock %}
+  {% endif %}
+
+  <!-- Bootstrap 5 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Flatpickr global -->
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+
+  {% block extra_js %}{% endblock %}
+
+  <script>
+  // Auto-init dd/mm/aaaa en todos los input[type="date"] no inicializados por scripts específicos
+  document.querySelectorAll('input[type="date"]:not(.flatpickr-input)').forEach(function(el) {
+    flatpickr(el, {
+      locale: 'es',
+      dateFormat: 'Y-m-d',
+      altInput: true,
+      altFormat: 'd/m/Y',
+      allowInput: true
+    });
+  });
+  </script>
+
+  {% if current_user.is_authenticated %}
+  <!-- Socket.IO -->
+  <script src="https://cdn.jsdelivr.net/npm/socket.io@4.7.5/client-dist/socket.io.min.js"></script>
+
+  <!-- Contenedor de toasts en tiempo real -->
+  <div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index:1100"></div>
+
+  <script>
+  // ── Toast helper ──────────────────────────────────────────────────────────
+  function mostrarToast(titulo, mensaje, tipo, url) {
+    const colors = {
+      warning: '#ffc107', success: '#198754',
+      primary: '#08A7E3', danger: '#dc3545', info: '#0dcaf0'
+    };
+    // Fix 3: limitar stack a 4 toasts — eliminar el más viejo si se supera
+    const stack = document.querySelectorAll('#toast-container .toast');
+    if (stack.length >= 4) stack[0].remove();
+
+    const id = 'toast-' + Date.now();
+    const verLink = url
+      ? `<br><a href="${url}" class="text-white text-decoration-underline fw-semibold" style="font-size:.78rem;">Ver →</a>`
+      : '';
+    const html = `
+      <div id="${id}" class="toast align-items-center text-white border-0 mb-2 show"
+           role="alert" style="background:${colors[tipo]||colors.primary};min-width:280px">
+        <div class="d-flex">
+          <div class="toast-body">
+            <strong>${titulo}</strong><br><small>${mensaje}</small>${verLink}
+          </div>
+          <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                  data-bs-dismiss="toast"></button>
+        </div>
+      </div>`;
+    document.getElementById('toast-container').insertAdjacentHTML('beforeend', html);
+    setTimeout(() => { const el = document.getElementById(id); if(el) el.remove(); }, 6000);
+  }
+
+  // ── Badge de solicitudes ───────────────────────────────────────────────────
+  function actualizarBadgeSolicitudes() {
+    fetch('/solicitudes/pendientes-count')
+      .then(r => r.json())
+      .then(data => {
+        const count = data.count || 0;
+        ['badge-solicitudes', 'badge-solicitudes-desktop'].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (count > 0) { el.textContent = count; el.classList.remove('d-none'); }
+          else            { el.classList.add('d-none'); }
+        });
+      }).catch(() => {});
+  }
+
+  // ── SocketIO ───────────────────────────────────────────────────────────────
+  const socket = io({ transports: ['websocket', 'polling'] });
+
+  socket.on('connect', () => {
+    {% if current_user.has_permission('view_stock') %}
+    actualizarBadgeSolicitudes();
+    {% endif %}
+  });
+
+  {% if current_user.has_permission('view_stock') %}
+  socket.on('nueva_solicitud', data => {
+    actualizarBadgeSolicitudes();
+    mostrarToast('Nueva solicitud de medicamento',
+      `${data.medicamento} · ${data.paciente}`, 'warning',
+      '{{ url_for("solicitudes.lista") }}');
+  });
+  {% endif %}
+
+  {# Fix 1: solo usuarios que gestionan solicitudes ven actualizaciones de estado #}
+  {% if current_user.has_permission('view_solicitudes') or current_user.has_permission('fill_bitacoras') %}
+  socket.on('solicitud_actualizada', data => {
+    const labels = { aprobada:'aprobada', entregada:'entregada', rechazada:'rechazada' };
+    mostrarToast('Solicitud ' + (labels[data.estado]||data.estado),
+      data.medicamento || ('Paciente: ' + data.paciente), 'info',
+      '{{ url_for("solicitudes.lista") }}');
+  });
+  {% endif %}
+
+  socket.on('nuevo_internamiento', data => {
+    mostrarToast('Nuevo internamiento registrado',
+      `${data.paciente} · ${data.tipo}`, 'primary',
+      '{{ url_for("internamientos.list_internamientos") }}');
+  });
+
+  socket.on('nueva_consulta_bot', data => {
+    mostrarToast('Nueva cita vía WhatsApp',
+      `${data.paciente} · ${data.fecha} ${data.hora}`, 'success',
+      '{{ url_for("agenda_con.index") }}');
+    if (typeof window.refreshCalendario === 'function') window.refreshCalendario();
+  });
+
+  socket.on('cita_confirmada_bot', data => {
+    mostrarToast('Cita confirmada por paciente',
+      `${data.paciente} · ${data.fecha} ${data.hora}`, 'success',
+      '{{ url_for("agenda_con.index") }}');
+  });
+  </script>
+  {% endif %}
+</body>
+</html>

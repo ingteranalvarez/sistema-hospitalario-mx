@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Inventario — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-box-seam me-2" style="color: var(--brand-blue);"></i>Inventario
+  </h2>
+  <div class="d-flex gap-2">
+    {% if current_user.has_permission('edit_catalog') %}
+    <a href="{{ url_for('inventario.nuevo_producto') }}" class="btn btn-brand">
+      <i class="bi bi-plus-lg me-1"></i>Nuevo producto
+    </a>
+    {% endif %}
+    {% if current_user.has_permission('manage_users') %}
+    <form method="POST" action="{{ url_for('inventario.importar_csv') }}"
+          onsubmit="return confirm('¿Importar productos desde Inventario2024.csv? Los existentes no serán modificados.')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-secondary">
+        <i class="bi bi-upload me-1"></i>Importar CSV
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Tabla de prefijos de catálogo -->
+<div class="mb-3">
+  <button class="btn btn-sm btn-outline-secondary" type="button"
+          data-bs-toggle="collapse" data-bs-target="#colapsePrefijos"
+          aria-expanded="false" aria-controls="colapsePrefijos">
+    <i class="bi bi-info-circle me-1"></i>Prefijos del catálogo
+  </button>
+  <div class="collapse mt-2" id="colapsePrefijos">
+    <div class="card card-body py-2 px-3" style="background:#f8f9fb;border-color:#c8d8f0;">
+      <p class="mb-2 small text-muted">
+        Los códigos de productos siguen el siguiente esquema de prefijos. Esta lista se actualizará conforme se cargue el catálogo definitivo.
+      </p>
+      <table class="table table-sm table-bordered mb-0" style="font-size:.85rem;">
+        <thead class="table-light">
+          <tr>
+            <th style="width:60px;">Prefijo</th>
+            <th>Categoría</th>
+            <th>Rango de códigos</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="badge bg-secondary">MA</span></td><td>Material / Insumo</td><td class="text-muted">MA001 – MA276</td></tr>
+          <tr><td><span class="badge bg-primary">ME</span></td><td>Medicamento</td><td class="text-muted">ME001 – ME124</td></tr>
+          <tr><td><span class="badge bg-success">SV</span></td><td>Servicio Hospitalario</td><td class="text-muted">SV001 – SV045</td></tr>
+          <tr><td><span class="badge bg-warning text-dark">BL</span></td><td>Bulto / Paquete</td><td class="text-muted">BL001 – BL023</td></tr>
+          <tr><td><span class="badge bg-danger">LA</span></td><td>Laboratorial</td><td class="text-muted">LA001 – LA013</td></tr>
+          <tr><td><span class="badge bg-info text-dark">EQ</span></td><td>Equipo</td><td class="text-muted">EQ001 – EQ004</td></tr>
+          <tr><td><span class="badge bg-dark">OT</span></td><td>Otro</td><td class="text-muted">OT001 – OT009</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Filtros -->
+<form method="GET" class="mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <input type="text" name="q" class="form-control search-input"
+             placeholder="Buscar por nombre o código..." value="{{ q }}">
+    </div>
+    <div class="col-md-3">
+      <select name="familia" class="form-select">
+        <option value="">Todas las familias</option>
+        {% for val, label in familias %}
+        <option value="{{ val }}" {{ 'selected' if familia_sel == val }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="activos" class="form-select">
+        <option value="1" {{ 'selected' if solo_activos == '1' }}>Solo activos</option>
+        <option value="0" {{ 'selected' if solo_activos == '0' }}>Todos</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-brand" type="submit"><i class="bi bi-search me-1"></i>Filtrar</button>
+      {% if q or familia_sel %}
+      <a href="{{ url_for('inventario.list_productos') }}" class="btn btn-outline-secondary ms-1">Limpiar</a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-list-ul me-2"></i>{{ productos.total }} producto(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Código</th>
+          <th>Nombre</th>
+          <th>Familia</th>
+          <th>Unidad</th>
+          <th class="text-end">Precio venta</th>
+          <th class="text-center">Stock</th>
+          <th class="text-center">Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in productos.items %}
+        <tr {% if not p.activo %}class="text-muted"{% endif %}>
+          <td class="font-monospace small">{{ p.codigo or '—' }}</td>
+          <td>
+            <a href="{{ url_for('inventario.detalle_producto', producto_id=p.id) }}"
+               class="fw-semibold text-decoration-none {% if not p.activo %}text-muted{% endif %}">
+              {{ p.nombre }}
+            </a>
+          </td>
+          <td>
+            <span class="badge"
+              style="background-color:
+                {% if p.familia == 'MATERIAL' %}#0d6efd
+                {% elif p.familia == 'CEYE' %}#6f42c1
+                {% elif p.familia == 'HOSPITAL' %}var(--brand-blue)
+                {% elif p.familia == 'FARMACIA' %}#198754
+                {% elif p.familia == 'CAFETERIA' %}#fd7e14
+                {% else %}#6c757d{% endif %};">
+              {{ p.familia }}
+            </span>
+          </td>
+          <td class="text-muted small">{{ p.unidad or '—' }}</td>
+          <td class="text-end">
+            {% if p.precio_venta and p.precio_venta > 0 %}
+              ${{ '%.2f'|format(p.precio_venta|float) }}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-center">
+            {% if p.controla_stock %}
+              {% set stock = p.stock_actual %}
+              <span class="badge {{ 'bg-danger' if stock <= 0 else ('bg-warning text-dark' if stock <= 5 else 'bg-success') }}">
+                {{ stock }}
+              </span>
+            {% else %}
+              <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+          <td class="text-center">
+            {% if p.activo %}
+              <span class="badge bg-success">Activo</span>
+            {% else %}
+              <span class="badge bg-secondary">Inactivo</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('inventario.detalle_producto', producto_id=p.id) }}"
+               class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center text-muted py-4">No se encontraron productos.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if productos.pages > 1 %}
+  <div class="card-footer d-flex justify-content-center">
+    <nav><ul class="pagination mb-0">
+      {% for p in productos.iter_pages() %}
+        {% if p %}
+          <li class="page-item {% if p == productos.page %}active{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('inventario.list_productos', page=p, q=q, familia=familia_sel, activos=solo_activos) }}">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

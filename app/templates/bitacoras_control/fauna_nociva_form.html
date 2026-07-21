@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Reporte Quincenal — Control de Plagas{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-bug me-2 text-warning"></i>Reporte Quincenal de Control de Plagas</h4>
+    <small class="text-muted">MNT-PR-003-01 — Inspección interna</small>
+  </div>
+  <a href="{{ url_for('ctrl_bitacoras.fauna_hub') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Lista
+  </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    <form method="post" id="formFauna" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="pin" id="pin-hidden">
+
+      <div class="row g-3 mb-3">
+        <div class="col-sm-4">
+          <label class="form-label fw-semibold small">Fecha <span class="text-danger">*</span></label>
+          <input type="date" name="fecha" class="form-control" value="{{ hoy }}" required>
+        </div>
+        <div class="col-sm-4">
+          <label class="form-label fw-semibold small">Quincena <span class="text-danger">*</span></label>
+          <select name="quincena" class="form-select" required>
+            <option value="1" {{ 'selected' if quincena_default == 1 }}>Primera (días 1–15)</option>
+            <option value="2" {{ 'selected' if quincena_default == 2 }}>Segunda (días 16–31)</option>
+          </select>
+        </div>
+        <div class="col-sm-4">
+          <label class="form-label fw-semibold small">Próxima inspección</label>
+          <input type="date" name="proxima_inspeccion" class="form-control" value="{{ prox_default }}">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold small">Hallazgos <span class="text-danger">*</span></label>
+        <textarea name="observaciones" class="form-control" rows="5" required
+                  placeholder="Describe las áreas inspeccionadas y los hallazgos encontrados. Si no se detectó fauna nociva, indicar: «Sin evidencia de fauna nociva en todas las áreas.»"></textarea>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label fw-semibold small">Acciones correctivas</label>
+        <textarea name="acciones_correctivas" class="form-control" rows="3"
+                  placeholder="Acciones tomadas ante los hallazgos. Dejar en blanco si no se requirieron."></textarea>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label fw-semibold small">
+          <i class="bi bi-camera me-1"></i>Fotografías de evidencia
+          <span class="text-muted fw-normal">(opcional)</span>
+        </label>
+        <input type="file" name="fotos" id="inputFotos" class="form-control"
+               accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+               multiple capture="environment">
+        <div class="form-text">
+          Puedes seleccionar varias o tomarlas con la cámara. Se comprimen automáticamente.
+        </div>
+        <div id="previewFotos" class="d-flex flex-wrap gap-2 mt-3"></div>
+      </div>
+
+      <div class="d-flex gap-2 justify-content-end">
+        <a href="{{ url_for('ctrl_bitacoras.fauna_hub') }}" class="btn btn-secondary">Cancelar</a>
+        <button type="button" id="btnGuardar" class="btn btn-success"
+                onclick="abrirModalPin()">
+          <i class="bi bi-pen me-1"></i>Guardar y Firmar con PIN
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal PIN -->
+<div class="modal fade" id="modalPin" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title"><i class="bi bi-shield-lock me-2"></i>Confirmar con PIN</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Ingresa tu PIN de firma</label>
+        <input type="password" id="pin-input" class="form-control form-control-lg text-center"
+               maxlength="8" inputmode="numeric" placeholder="••••">
+        <div class="invalid-feedback" id="pin-error">PIN incorrecto o inválido.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-success" id="btn-confirmar-pin">Firmar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const modal = new bootstrap.Modal(document.getElementById('modalPin'));
+
+function abrirModalPin() {
+  if (!document.getElementById('formFauna').checkValidity()) {
+    document.getElementById('formFauna').reportValidity();
+    return;
+  }
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-input').classList.remove('is-invalid');
+  modal.show();
+  setTimeout(() => document.getElementById('pin-input').focus(), 400);
+}
+
+document.getElementById('btn-confirmar-pin').addEventListener('click', function () {
+  const pin = document.getElementById('pin-input').value.trim();
+  if (pin.length < 4) {
+    document.getElementById('pin-input').classList.add('is-invalid');
+    return;
+  }
+  document.getElementById('pin-hidden').value = pin;
+  modal.hide();
+  const btn = document.getElementById('btnGuardar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
+  document.getElementById('formFauna').submit();
+});
+
+document.getElementById('pin-input').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') document.getElementById('btn-confirmar-pin').click();
+});
+
+// Preview de fotos seleccionadas
+const inputFotos = document.getElementById('inputFotos');
+const previewFotos = document.getElementById('previewFotos');
+if (inputFotos) {
+  inputFotos.addEventListener('change', function () {
+    previewFotos.innerHTML = '';
+    [...this.files].forEach(file => {
+      if (!file.type.startsWith('image/')) return;
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(file);
+      img.onload = () => URL.revokeObjectURL(img.src);
+      img.style.cssText = 'width:90px;height:90px;object-fit:cover;border-radius:6px;border:1px solid #dee2e6;';
+      previewFotos.appendChild(img);
+    });
+    if (this.files.length) {
+      const badge = document.createElement('span');
+      badge.className = 'badge bg-secondary align-self-center';
+      badge.textContent = this.files.length + ' foto' + (this.files.length !== 1 ? 's' : '');
+      previewFotos.appendChild(badge);
+    }
+  });
+}
+</script>
+{% endblock %}

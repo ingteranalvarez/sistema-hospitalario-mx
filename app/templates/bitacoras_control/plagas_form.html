@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Registro — Control de Plagas{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-bug me-2 text-warning"></i>Registro de Control de Plagas</h4>
+    <small class="text-muted">Fumigación / Desratización</small>
+  </div>
+  <a href="{{ url_for('ctrl_bitacoras.plagas_hub') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Plagas
+  </a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" id="formPlagas">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha del servicio <span class="text-danger">*</span></label>
+          <input type="date" name="fecha" class="form-control" value="{{ hoy }}" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Tipo de servicio</label>
+          <select name="tipo_servicio" class="form-select">
+            <option value="">— Seleccionar —</option>
+            <option value="fumigacion">Fumigación</option>
+            <option value="desratizacion">Desratización</option>
+            <option value="ambos">Fumigación + Desratización</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Empresa prestadora</label>
+          <input type="text" name="empresa" class="form-control" maxlength="150"
+                 placeholder="Nombre de la empresa de fumigación">
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Técnico responsable</label>
+          <input type="text" name="tecnico" class="form-control" maxlength="150"
+                 placeholder="Nombre del técnico">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Número de certificado / folio</label>
+          <input type="text" name="certificado_num" class="form-control" maxlength="100"
+                 placeholder="No. de certificado o folio del servicio">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Áreas tratadas</label>
+        <textarea name="areas_tratadas" class="form-control" rows="3"
+                  placeholder="Lista de áreas donde se aplicó el servicio (una por línea o separadas por coma)…"></textarea>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Productos aplicados</label>
+        <textarea name="productos" class="form-control" rows="2"
+                  placeholder="Nombre de los productos químicos utilizados, dosis, registro COFEPRIS…"></textarea>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Observaciones</label>
+        <textarea name="observaciones" class="form-control" rows="3"
+                  placeholder="Hallazgos, incidencias, recomendaciones de la empresa…"></textarea>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.plagas_hub') }}" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" id="btnGuardar" class="btn btn-warning">
+          <i class="bi bi-save"></i> Guardar registro
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.getElementById('formPlagas').addEventListener('submit', function() {
+  const btn = document.getElementById('btnGuardar');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...'; }
+});
+</script>
+{% endblock %}

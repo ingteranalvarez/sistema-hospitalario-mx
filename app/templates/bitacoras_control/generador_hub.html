@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Checklist Generador Eléctrico{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Generador Eléctrico</h4>
+    <small class="text-muted">MNT-PR-002-05 — Checklist de inspección</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ctrl_bitacoras.generador_nuevo') }}" class="btn btn-warning btn-sm">
+      <i class="bi bi-plus-circle me-1"></i>Nuevo checklist
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Control Operativo
+    </a>
+  </div>
+</div>
+
+<!-- Filtro año -->
+<form method="GET" class="mb-3 d-flex gap-2 align-items-center">
+  <label class="form-label mb-0 small text-muted">Año:</label>
+  <select name="anio" class="form-select form-select-sm" style="width:100px;" onchange="this.form.submit()">
+    {% for y in range(2024, anio + 2) %}
+    <option value="{{ y }}" {{ 'selected' if y == anio }}>{{ y }}</option>
+    {% endfor %}
+  </select>
+</form>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center gap-2">
+    <i class="bi bi-list-check me-1"></i>{{ registros | length }} registro(s) en {{ anio }}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Fecha</th>
+          <th>Realizado por</th>
+          <th>Ítems OK</th>
+          <th>Jefe Mant.</th>
+          <th>Resp. Sanitario</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in registros %}
+        <tr>
+          <td class="fw-semibold">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+          <td class="small">{{ r.realizado_por.nombre_completo if r.realizado_por else '—' }}</td>
+          <td>
+            {% set total = r.items | length %}
+            {% set ok_count = r.items | selectattr('ok') | list | length %}
+            {% if ok_count == total %}
+            <span class="badge bg-success">{{ ok_count }}/{{ total }}</span>
+            {% elif ok_count >= total - 2 %}
+            <span class="badge bg-warning text-dark">{{ ok_count }}/{{ total }}</span>
+            {% else %}
+            <span class="badge bg-danger">{{ ok_count }}/{{ total }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.aprobado_jefe %}<span class="badge bg-success"><i class="bi bi-check-circle"></i> Aprobado</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </td>
+          <td>
+            {% if r.aprobado_rs %}<span class="badge bg-success"><i class="bi bi-check-circle"></i> Aprobado</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('ctrl_bitacoras.generador_detalle', gen_id=r.id) }}"
+               class="btn btn-outline-secondary btn-sm"><i class="bi bi-eye"></i></a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Sin registros en {{ anio }}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

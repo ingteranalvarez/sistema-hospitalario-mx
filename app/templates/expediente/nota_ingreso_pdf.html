@@ -1,0 +1,46 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Nota de Ingreso{% endblock %}
+{% block doc_tipo %}Nota de Ingreso{% endblock %}
+{% block doc_name_footer %}Nota de Ingreso{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+    <td><b>Expediente:</b> {{ expediente.numero }}</td>
+  </tr>
+  <tr>
+    <td><b>Médico:</b> {{ nota.nombre_medico or '—' }}</td>
+    <td><b>Edad:</b> {{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+    <td><b>Sexo:</b> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+  </tr>
+  <tr>
+    <td><b>Diagnóstico de ingreso:</b> {{ internamiento.diagnostico_ingreso or '—' }}</td>
+    <td><b>Tipo de sangre:</b> {{ patient.tipo_sangre or '—' }}</td>
+    <td><b>Habitación:</b> {{ internamiento.habitacion or '—' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block content %}
+<div class="seccion">
+  <h4>Nota de ingreso</h4>
+  <div class="nota-body">{{ nota.contenido }}</div>
+</div>
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:55%;">&nbsp;</div>
+    <div class="firma-cell" style="width:45%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ nota.nombre_medico or '________________________________' }}</div>
+        <div class="firma-label">Nombre, firma y cédula del médico</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

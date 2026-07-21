@@ -1,0 +1,481 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — {{ hms_org_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* Recuadro de firma: proporción CONSTANTE en cualquier pantalla.
+     El alto se calcula del ancho vía aspect-ratio (misma forma siempre);
+     max-width evita que crezca de más en escritorio. El JS ajusta la
+     resolución interna al tamaño real para que el trazo no se deforme
+     y salga nítido en retina. Para cambiar la forma, edita aspect-ratio. */
+  .firma-canvas {
+    width: 100%;
+    max-width: 480px;
+    aspect-ratio: 3 / 2;
+    height: auto;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{{ url_for('users.list_users') }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Usuarios
+  </a>
+  <h2 class="fw-bold mt-2" style="color: var(--brand-gray);">
+    <i class="bi bi-person-gear me-2" style="color: var(--brand-blue);"></i>{{ title }}
+  </h2>
+</div>
+
+<form method="POST" enctype="multipart/form-data">
+  {{ form.hidden_tag() }}
+
+  <div class="card mb-4">
+    <div class="card-header">
+      <i class="bi bi-person me-2"></i>Información del usuario
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.nombre_completo.label.text }} <span class="text-danger">*</span></label>
+          {{ form.nombre_completo(class="form-control form-control-lg" + (" is-invalid" if form.nombre_completo.errors else ""),
+                                  placeholder="Ej. Juan García López") }}
+          {% for e in form.nombre_completo.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.username.label.text }} <span class="text-danger">*</span></label>
+          {{ form.username(class="form-control form-control-lg font-monospace" + (" is-invalid" if form.username.errors else ""),
+                           placeholder="juan.garcia") }}
+          {% for e in form.username.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.role_id.label.text }} <span class="text-danger">*</span></label>
+          {{ form.role_id(class="form-select form-select-lg" + (" is-invalid" if form.role_id.errors else "")) }}
+          {% for e in form.role_id.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.email.label.text }} <span class="text-muted fw-normal">(opcional)</span></label>
+          {{ form.email(class="form-control form-control-lg" + (" is-invalid" if form.email.errors else ""),
+                        placeholder="juan@medicohospital.com") }}
+          {% for e in form.email.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">{{ form.telefono.label.text }} <span class="text-muted fw-normal">(opcional)</span></label>
+          {{ form.telefono(class="form-control form-control-lg", placeholder="331 234 5678") }}
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Datos profesionales (solo médicos) -->
+  <div class="card mb-4" id="seccion-profesional" style="display:none;">
+    <div class="card-header">
+      <i class="bi bi-mortarboard me-2"></i>Datos profesionales
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.cedula_profesional.label.text }}</label>
+          {{ form.cedula_profesional(class="form-control font-monospace", placeholder="Ej. 12345678") }}
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">{{ form.universidad.label.text }}</label>
+          {{ form.universidad(class="form-control", placeholder="Ej. Universidad de Guadalajara") }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.especialidad.label.text }}</label>
+          {{ form.especialidad(class="form-select", id="sel-especialidad-user") }}
+          <input type="text" name="otra_especialidad" id="otra-especialidad-user"
+                 class="form-control mt-2 d-none"
+                 placeholder="Escribe la especialidad..." value="">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.cedula_especialidad.label.text }}</label>
+          {{ form.cedula_especialidad(class="form-control font-monospace", placeholder="Ej. 98765432") }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fotografía del empleado (solo admin, solo edición) -->
+  {% if current_user.has_role('admin') and user is defined %}
+  <div class="card mb-4">
+    <div class="card-header">
+      <i class="bi bi-person-badge me-2"></i>Fotografía del empleado
+      <span class="fw-normal small ms-2 text-muted">— Solo visible para administradores</span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 align-items-center">
+        {% if user.foto_filename %}
+        <div class="col-auto">
+          <img src="{{ url_for('users.ver_foto', user_id=user.id) }}"
+               alt="Foto" class="rounded" style="width:80px; height:80px; object-fit:cover; border:2px solid #dee2e6;">
+        </div>
+        {% endif %}
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">
+            {{ 'Cambiar fotografía' if user.foto_filename else 'Subir fotografía' }}
+          </label>
+          <div class="d-flex gap-2 mb-2">
+            <label class="btn btn-outline-primary btn-sm mb-0" style="cursor:pointer;">
+              <i class="bi bi-camera me-1"></i>Cámara
+              <input type="file" name="foto_empleado" id="fotoInput"
+                     accept="image/*" capture="environment" class="d-none">
+            </label>
+            <label class="btn btn-outline-secondary btn-sm mb-0" style="cursor:pointer;">
+              <i class="bi bi-folder2-open me-1"></i>Galería
+              <input type="file" name="foto_galeria" id="fotoGaleriaInput"
+                     accept="image/*" class="d-none">
+            </label>
+          </div>
+          <div id="fotoPreviewWrap" class="d-none">
+            <img id="fotoPreview" src="" alt="Preview"
+                 class="rounded" style="width:80px;height:80px;object-fit:cover;border:2px solid var(--brand-blue);">
+            <button type="button" class="btn btn-link btn-sm text-danger p-0 ms-2" id="fotoLimpiar">
+              <i class="bi bi-x-circle"></i> Quitar
+            </button>
+          </div>
+          <div class="form-text">JPG, PNG o HEIC · Máx. 10 MB</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Firma manuscrita (admin puede cargar/dibujar para cualquier usuario en edición) -->
+  {% if current_user.has_role('admin') and user is defined %}
+  <div class="card mb-4 border-info">
+    <div class="card-header bg-info-subtle">
+      <i class="bi bi-pen me-2"></i>Firma manuscrita
+      <span class="fw-normal small ms-2 text-muted">
+        — {{ 'Registrada' if user.firma_imagen else 'Sin registrar' }}
+      </span>
+    </div>
+    <div class="card-body">
+      {% if user.firma_imagen %}
+      <div class="mb-3">
+        <p class="small text-muted mb-1">Firma actual:</p>
+        <img src="{{ user.firma_imagen }}" alt="Firma" class="border rounded"
+             style="max-height:80px; background:#fff; padding:4px;">
+      </div>
+      {% endif %}
+      <p class="small text-muted mb-2">
+        Dibuja la firma en el recuadro o sube una imagen (PNG/JPG).
+        Esta firma aparecerá en los documentos firmados electrónicamente.
+      </p>
+      <div class="row g-3 align-items-start">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Dibujar firma:</label>
+          <div class="border rounded" style="background:#fff;">
+            <canvas id="canvasFirmaUsuario" class="firma-canvas"></canvas>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary mt-1" id="btnLimpiarFirmaUsuario">
+            <i class="bi bi-eraser me-1"></i>Limpiar
+          </button>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">O subir imagen:</label>
+          <input type="file" id="inputFirmaImagen" accept="image/png,image/jpeg"
+                 class="form-control form-control-sm">
+          <div class="form-text">PNG o JPG, fondo blanco recomendado.</div>
+        </div>
+      </div>
+      <input type="hidden" name="firma_imagen_data" id="firmaImagenData">
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- PIN de firma (solo admin, solo edición) -->
+  {% if current_user.has_role('admin') and user is defined %}
+  <div class="card mb-4 border-warning">
+    <div class="card-header bg-warning-subtle">
+      <i class="bi bi-shield-lock me-2"></i>PIN de firma electrónica
+      <span class="fw-normal small ms-2 text-muted">
+        — {{ 'Configurado' if user.pin_firma else 'Sin configurar' }}
+      </span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.pin_firma_nuevo.label.text }}</label>
+          {{ form.pin_firma_nuevo(class="form-control font-monospace" + (" is-invalid" if form.pin_firma_nuevo.errors else ""),
+                                  placeholder="Ej. 1234",
+                                  inputmode="numeric", maxlength="4") }}
+          {% for e in form.pin_firma_nuevo.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          <div class="form-text">Dejar vacío para no modificar el PIN actual.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Sección contraseña -->
+  <div class="card mb-4">
+    <div class="card-header">
+      <i class="bi bi-lock me-2"></i>Contraseña
+      {% if user is defined %}<span class="fw-normal small ms-2">(dejar vacío para no cambiar)</span>{% endif %}
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">
+            {{ form.password.label.text }}
+            {% if not user is defined %}<span class="text-danger">*</span>{% endif %}
+          </label>
+          {{ form.password(class="form-control form-control-lg" + (" is-invalid" if form.password.errors else ""),
+                           placeholder="Mínimo 8 caracteres") }}
+          {% for e in form.password.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.password2.label.text }}</label>
+          {{ form.password2(class="form-control form-control-lg" + (" is-invalid" if form.password2.errors else ""),
+                            placeholder="Repite la contraseña") }}
+          {% for e in form.password2.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-3 justify-content-end">
+    <a href="{{ url_for('users.list_users') }}" class="btn btn-outline-secondary btn-lg">Cancelar</a>
+    {% if current_user.has_role('admin') and user is defined %}
+    <a href="{{ url_for('users.permisos_usuario', user_id=user.id) }}" class="btn btn-outline-warning btn-lg">
+      <i class="bi bi-person-lock me-2"></i>Permisos
+    </a>
+    {% endif %}
+    <button type="submit" class="btn btn-brand btn-lg px-5">
+      <i class="bi bi-check-lg me-2"></i>
+      {% if user is defined %}Guardar cambios{% else %}Crear usuario{% endif %}
+    </button>
+  </div>
+
+</form>
+
+{% block extra_js %}
+<script>
+// ── Mostrar/ocultar datos profesionales según rol ───────────────────────
+const ROLES_MEDICO = ['medico', 'director medico'];
+const roleSelect = document.getElementById('role_id');
+const seccionProfesional = document.getElementById('seccion-profesional');
+
+function toggleProfesional() {
+  const text = roleSelect.options[roleSelect.selectedIndex]?.text?.toLowerCase() || '';
+  const esMedico = ROLES_MEDICO.some(r => text.includes(r));
+  seccionProfesional.style.display = esMedico ? '' : 'none';
+}
+roleSelect.addEventListener('change', toggleProfesional);
+toggleProfesional();
+
+// ── Select de especialidad con campo libre ───────────────────────────────
+const selEsp  = document.getElementById('sel-especialidad-user');
+const otraEsp = document.getElementById('otra-especialidad-user');
+
+function toggleOtraEsp() {
+  const esOtra = selEsp.value === '__otra__';
+  otraEsp.classList.toggle('d-none', !esOtra);
+  if (esOtra) otraEsp.focus();
+}
+selEsp.addEventListener('change', toggleOtraEsp);
+
+// En modo edición: pre-seleccionar "Otra" si la especialidad no está en la lista
+{% if user is defined and user.especialidad %}
+const opcionesEsp = [...selEsp.options].map(o => o.value);
+if (!opcionesEsp.includes('{{ user.especialidad | e }}')) {
+  selEsp.value = '__otra__';
+  otraEsp.value = '{{ user.especialidad | e }}';
+  otraEsp.classList.remove('d-none');
+}
+{% endif %}
+
+toggleOtraEsp();
+
+// ── Canvas de firma ─────────────────────────────────────────────────────
+const canvas = document.getElementById('canvasFirmaUsuario');
+if (canvas) {
+  const ctx = canvas.getContext('2d');
+  let drawing = false, hasStroke = false;
+
+  function applyStrokeStyle() {
+    ctx.strokeStyle = '#1a1a2e';
+    ctx.lineWidth   = 2;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
+  }
+
+  function cssSize() {
+    const r = canvas.getBoundingClientRect();
+    return { w: r.width, h: r.height };
+  }
+
+  // Ajusta la resolución interna del canvas a su tamaño real en pantalla
+  // (× devicePixelRatio): trazo nítido en retina y escala X=Y, sin deformar.
+  // Preserva la firma en curso al redimensionar / rotar el dispositivo.
+  function resizeCanvas() {
+    const { w, h } = cssSize();
+    if (!w || !h) return;
+    const dpr  = window.devicePixelRatio || 1;
+    const prev = hasStroke ? canvas.toDataURL('image/png') : null;
+    canvas.width  = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // dibujar en píxeles CSS
+    applyStrokeStyle();
+    if (prev) {
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0, w, h);
+      img.src = prev;
+    }
+  }
+
+  function clearCanvas() {
+    const { w, h } = cssSize();
+    ctx.clearRect(0, 0, w, h);
+  }
+
+  // Recorta la firma a su contenido real (quita el margen en blanco) para que
+  // su tamaño en documentos NO dependa de la proporción del recuadro. Escanea
+  // el canvas, busca el rectángulo de píxeles con trazo y exporta solo eso.
+  function cropToContent() {
+    const W = canvas.width, H = canvas.height;
+    if (!W || !H) return '';
+    const data = ctx.getImageData(0, 0, W, H).data;
+    let minX = W, minY = H, maxX = -1, maxY = -1;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (data[(y * W + x) * 4 + 3] > 10) {   // alpha > 10 = hay trazo
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return '';                      // canvas vacío
+    const pad = Math.round(8 * (window.devicePixelRatio || 1));
+    minX = Math.max(0, minX - pad);  minY = Math.max(0, minY - pad);
+    maxX = Math.min(W - 1, maxX + pad);  maxY = Math.min(H - 1, maxY + pad);
+    const cw = maxX - minX + 1, ch = maxY - minY + 1;
+    const tmp = document.createElement('canvas');
+    tmp.width = cw; tmp.height = ch;
+    tmp.getContext('2d').drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+    return tmp.toDataURL('image/png');
+  }
+
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    return { x: src.clientX - r.left, y: src.clientY - r.top };
+  }
+  canvas.addEventListener('mousedown',  e => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+  canvas.addEventListener('mousemove',  e => { if (!drawing) return; hasStroke = true; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+  function capturarFirma() {
+    drawing = false;
+    if (hasStroke) {
+      document.getElementById('firmaImagenData').value = cropToContent();
+    }
+  }
+  canvas.addEventListener('mouseup',    () => capturarFirma());
+  document.addEventListener('mouseup',  () => { if (drawing) capturarFirma(); });
+  canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }, {passive:false});
+  canvas.addEventListener('touchmove',  e => { e.preventDefault(); if (!drawing) return; hasStroke = true; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); }, {passive:false});
+  canvas.addEventListener('touchend',   e => { e.preventDefault(); capturarFirma(); }, {passive:false});
+
+  document.getElementById('btnLimpiarFirmaUsuario').addEventListener('click', () => {
+    clearCanvas();
+    hasStroke = false;
+    document.getElementById('firmaImagenData').value = '';
+  });
+
+  // Subir imagen
+  document.getElementById('inputFirmaImagen').addEventListener('change', function() {
+    const file = this.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const { w, h } = cssSize();
+        clearCanvas();
+        // Escalar para que quepa en el canvas (en píxeles CSS)
+        const scale = Math.min(w / img.width, h / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        hasStroke = true;
+        document.getElementById('firmaImagenData').value = cropToContent();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Al enviar el form, asegurar que el valor esté capturado
+  document.querySelector('form').addEventListener('submit', () => {
+    if (hasStroke && !document.getElementById('firmaImagenData').value) {
+      document.getElementById('firmaImagenData').value = cropToContent();
+    }
+  });
+
+  // Inicializar y re-ajustar al cargar / redimensionar / rotar
+  resizeCanvas();
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resizeCanvas, 150);
+  });
+}
+
+// ── Preview foto empleado ────────────────────────────────────────────────
+function mostrarPreviewFoto(file) {
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    document.getElementById('fotoPreview').src = e.target.result;
+    document.getElementById('fotoPreviewWrap').classList.remove('d-none');
+  };
+  reader.readAsDataURL(file);
+}
+
+var fotoInput = document.getElementById('fotoInput');
+var fotoGaleriaInput = document.getElementById('fotoGaleriaInput');
+
+if (fotoInput) {
+  fotoInput.addEventListener('change', function() {
+    if (this.files[0]) {
+      // Copiar al input principal para que el form lo envíe con el nombre correcto
+      mostrarPreviewFoto(this.files[0]);
+    }
+  });
+}
+if (fotoGaleriaInput) {
+  fotoGaleriaInput.addEventListener('change', function() {
+    if (this.files[0]) {
+      // Transferir al input principal (cámara) para unificar el nombre del campo
+      var dt = new DataTransfer();
+      dt.items.add(this.files[0]);
+      fotoInput.files = dt.files;
+      mostrarPreviewFoto(this.files[0]);
+      this.value = '';
+    }
+  });
+}
+
+var fotoLimpiar = document.getElementById('fotoLimpiar');
+if (fotoLimpiar) {
+  fotoLimpiar.addEventListener('click', function() {
+    fotoInput.value = '';
+    fotoGaleriaInput.value = '';
+    document.getElementById('fotoPreviewWrap').classList.add('d-none');
+    document.getElementById('fotoPreview').src = '';
+  });
+}
+</script>
+{% endblock %}
+{% endblock %}

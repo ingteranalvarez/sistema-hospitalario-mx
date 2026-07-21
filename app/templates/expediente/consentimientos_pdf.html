@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Consentimientos Informados — {{ expediente.numero }}</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.9cm 1.8cm 1.5cm 1.8cm;
+      @bottom-left {
+        content: "{{ hms_org_pdf_footer }}";
+        white-space: pre;
+        font-family: Arial, sans-serif;
+        font-size: 6.5pt;
+        color: #888;
+        vertical-align: top;
+      }
+      @bottom-right {
+        content: "Consentimiento Informado  —  Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif;
+        font-size: 7pt;
+        color: #888;
+        vertical-align: top;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 9pt;
+      color: #1a1a1a;
+      line-height: 1.4;
+    }
+
+    /* ── Separador de página ── */
+    .consent-doc {
+      page-break-before: always;
+    }
+    .consent-doc:first-child {
+      page-break-before: avoid;
+    }
+
+    /* ── Encabezado institucional ── */
+    .doc-header {
+      display: table;
+      width: 100%;
+      padding-bottom: 4pt;
+      margin-bottom: 7pt;
+      border-bottom: 2px solid #1a3a6b;
+    }
+    .doc-header .col-logo {
+      display: table-cell;
+      vertical-align: middle;
+      width: 50mm;
+    }
+    .doc-header .col-logo img {
+      display: block;
+      max-width: 44mm;
+      max-height: 18mm;
+    }
+    .doc-header .col-logo .unidad {
+      font-size: 7.5pt;
+      color: #555;
+      margin-top: 3pt;
+    }
+    .doc-header .col-info {
+      display: table-cell;
+      vertical-align: middle;
+      text-align: right;
+    }
+    .doc-header .exp-num {
+      font-size: 8pt;
+      color: #777;
+      font-family: "Courier New", Courier, monospace;
+      margin-top: 3pt;
+    }
+
+    /* ── Título del documento ── */
+    .doc-titulo {
+      text-align: center;
+      font-size: 10.5pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.3pt;
+      color: #1a1a1a;
+      margin-bottom: 7pt;
+    }
+
+    /* ── Cuerpo de carta ── */
+    .carta-body p {
+      text-align: justify;
+      line-height: 1.4;
+      margin-bottom: 0.35em;
+    }
+    .carta-body .dx-block {
+      margin: 2pt 0 2pt 2em;
+      font-weight: 600;
+      min-height: 1.1em;
+    }
+    .carta-body .proc-block {
+      margin: 2pt 0 2pt 2em;
+      font-weight: bold;
+      font-size: 9.5pt;
+      min-height: 1.1em;
+    }
+    .carta-body .lugar-fecha {
+      text-align: right;
+      margin-bottom: 6pt;
+      font-size: 9pt;
+      color: #333;
+    }
+
+    /* ── Firmas ── */
+    .firma-block {
+      margin-top: 10pt;
+      page-break-inside: avoid;
+    }
+    .firma-row {
+      display: table;
+      width: 100%;
+      margin-bottom: 5pt;
+    }
+    .firma-cell {
+      display: table-cell;
+      text-align: center;
+      vertical-align: bottom;
+    }
+    .firma-cell .firma-img-wrap {
+      height: 28pt;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      margin-bottom: 2pt;
+    }
+    .firma-cell .firma-img-wrap img {
+      max-height: 26pt;
+      max-width: 95%;
+    }
+    .firma-cell .firma-linea {
+      border-top: 1px solid #444;
+      padding-top: 3pt;
+    }
+    .firma-cell .firma-nombre {
+      font-size: 8.5pt;
+      font-weight: bold;
+    }
+    .firma-cell .firma-label {
+      font-size: 7.5pt;
+      color: #555;
+      margin-top: 1pt;
+    }
+  </style>
+</head>
+<body>
+
+{# ─────────────────────────────────────────────────────────────────────────
+   MACRO: un documento de consentimiento en formato carta
+   ───────────────────────────────────────────────────────────────────────── #}
+{% macro render_consent(tipo, cons) %}
+{% set dx = (cons.diagnosticos_presuntivos if cons and cons.diagnosticos_presuntivos)
+            or internamiento.diagnostico_ingreso
+            or '_______________________________________________' %}
+{% set medico = (cons.nombre_medico if cons and cons.nombre_medico) or nombre_medico_default or '________________________________________' %}
+
+{# Dirección completa del paciente #}
+{% set domicilio_partes = [] %}
+{% if patient.direccion %}{% set _ = domicilio_partes.append(patient.direccion) %}{% endif %}
+{% if patient.colonia %}{% set _ = domicilio_partes.append(patient.colonia) %}{% endif %}
+{% if patient.municipio %}{% set _ = domicilio_partes.append(patient.municipio) %}{% endif %}
+{% if patient.estado %}{% set _ = domicilio_partes.append(patient.estado) %}{% endif %}
+{% set domicilio = domicilio_partes | join(', ') if domicilio_partes else '_______________________________________________' %}
+
+<div class="consent-doc">
+
+  {# Encabezado con logo #}
+  <div class="doc-header">
+    <div class="col-logo">
+      <img src="{{ logo_path }}" alt="{{ hms_org_name }}">
+      <div class="unidad">{{ hms_org_legal_name }}</div>
+    </div>
+    <div class="col-info">
+      <div class="exp-num">Exp. {{ expediente.numero }}</div>
+    </div>
+  </div>
+
+  {# Título centrado #}
+  <div class="doc-titulo">
+    {%- if tipo == 'hospitalizacion' %}Carta de Consentimiento Informado para Hospitalización
+    {%- elif tipo == 'no_consentimiento' %}Carta de No Consentimiento Informado
+    {%- elif tipo == 'anestesia' %}Carta de Consentimiento Informado para Sedación y/o Anestesia
+    {%- elif tipo == 'procedimiento' %}Carta de Consentimiento Informado para Procedimiento Médico-Quirúrgico
+    {%- endif %}
+  </div>
+
+  {# Cuerpo de la carta #}
+  <div class="carta-body">
+
+    {# Fecha automática desde el internamiento #}
+    {% if internamiento.fecha_ingreso %}
+      {% set meses = ['enero','febrero','marzo','abril','mayo','junio',
+                      'julio','agosto','septiembre','octubre','noviembre','diciembre'] %}
+      {% set fi = internamiento.fecha_ingreso %}
+      {% set fecha_str = fi.day ~ ' de ' ~ meses[fi.month - 1] ~ ' de ' ~ fi.year %}
+    {% else %}
+      {% set fecha_str = '__________ de ________________________ de __________' %}
+    {% endif %}
+    <p class="lugar-fecha">Guadalajara, Jalisco, a {{ fecha_str }}.</p>
+
+    <p>Yo, <strong>{{ patient.nombre_completo | upper }}</strong>,
+    de <strong>{{ patient.edad ~ ' años' if patient.edad else '________' }}</strong> de edad,
+    de sexo <strong>
+      {%- if patient.sexo == 'M' %}Masculino
+      {%- elif patient.sexo == 'F' %}Femenino
+      {%- else %}________
+      {%- endif -%}
+    </strong>,
+    originario(a) de <strong>{{ patient.estado or '____________________' }}</strong>,
+    con domicilio en <strong>{{ domicilio }}</strong>,
+    con número de teléfono <strong>{{ patient.telefono or '____________________' }}</strong>,
+    identificado(a) con credencial INE o pasaporte, por medio del presente documento manifiesto lo siguiente:</p>
+
+    {# ── Texto por tipo ─────────────────────────────────────────────────── #}
+
+    {% if tipo == 'hospitalizacion' %}
+    <p>Con esta fecha, <strong>OTORGO MI CONSENTIMIENTO</strong> para ser admitido(a) como paciente en el
+    <strong>{{ hms_org_name|upper }}</strong> ({{ hms_org_legal_name }}), ubicado en Guadalajara, Jalisco, México,
+    bajo la atención del <strong>{{ medico }}</strong>,
+    para el diagnóstico y tratamiento de los siguientes <strong>diagnósticos presuntivos:</strong></p>
+    <p class="dx-block">{{ dx }}</p>
+    <p>Declaro haber sido informado(a) de manera clara y comprensible sobre mi estado de salud, el diagnóstico presuntivo,
+    el plan de hospitalización propuesto, los beneficios esperados, los riesgos y posibles complicaciones, así como
+    las alternativas de tratamiento disponibles. Tuve la oportunidad de formular todas las preguntas necesarias,
+    las cuales fueron respondidas satisfactoriamente por el médico tratante.</p>
+    <p>Entiendo que puedo revocar el presente consentimiento en cualquier momento antes de que se realice el procedimiento,
+    sin que ello afecte la calidad de la atención médica que debo recibir.</p>
+
+    {% elif tipo == 'no_consentimiento' %}
+    <p>Con esta fecha, luego de haber sido debidamente informado(a) sobre mi estado de salud, el diagnóstico presuntivo
+    y el plan de hospitalización recomendado por el médico tratante, así como sobre los riesgos que implica no recibir
+    el tratamiento indicado, manifiesto expresamente que <strong>NO OTORGO MI CONSENTIMIENTO</strong> para la
+    hospitalización propuesta bajo la atención del <strong>{{ medico }}</strong>.</p>
+    <p>Declaro que esta decisión es libre, consciente y sin presiones de ningún tipo. Reconozco que los riesgos
+    derivados de la negativa a recibir el tratamiento recomendado son de mi exclusiva responsabilidad, liberando
+    al <strong>{{ hms_org_name|upper }}</strong> y a su personal médico de toda responsabilidad civil, penal o de cualquier
+    otra índole que pudiera derivarse de esta decisión.</p>
+    <p>El médico tratante me informó de manera suficiente sobre los riesgos que implica no aceptar la hospitalización y
+    el tratamiento propuesto.</p>
+
+    {% elif tipo == 'anestesia' %}
+    <p>Con esta fecha, <strong>OTORGO MI CONSENTIMIENTO</strong> para la aplicación de sedación y/o anestesia
+    (general, regional o local) que sea necesaria para la realización del procedimiento indicado bajo la
+    supervisión del equipo de anestesiología del <strong>{{ hms_org_name|upper }}</strong>,
+    en el contexto del tratamiento de los siguientes <strong>diagnósticos presuntivos:</strong></p>
+    <p class="dx-block">{{ dx }}</p>
+    <p>Declaro haber sido informado(a) sobre el tipo de anestesia o sedación a utilizar, la técnica de administración,
+    los beneficios esperados, los riesgos, posibles efectos adversos y las alternativas disponibles. Asimismo, he
+    informado al equipo médico sobre mis antecedentes de salud, alergias y medicamentos en uso.</p>
+    <p>Entiendo que el anestesiólogo estará presente durante todo el procedimiento, monitoreando mis signos vitales
+    y tomando las medidas necesarias para mi seguridad.</p>
+    <p>Médico responsable: <strong>{{ medico }}</strong>.</p>
+
+    {% elif tipo == 'procedimiento' %}
+    {% set proc = (cons.tipo_procedimiento if cons and cons.tipo_procedimiento)
+                  or '_______________________________________________' %}
+    <p>Con esta fecha, <strong>OTORGO MI CONSENTIMIENTO</strong> para la realización del siguiente
+    procedimiento médico-quirúrgico:</p>
+    <p class="proc-block">{{ proc }}</p>
+    <p>El procedimiento será realizado bajo la atención del <strong>{{ medico }}</strong>,
+    en las instalaciones del <strong>{{ hms_org_name|upper }}</strong>, Guadalajara, Jalisco, México,
+    en el contexto de los siguientes <strong>diagnósticos presuntivos:</strong></p>
+    <p class="dx-block">{{ dx }}</p>
+    <p>Declaro haber sido informado(a) de manera clara y comprensible sobre la naturaleza del procedimiento,
+    los beneficios esperados, los riesgos y posibles complicaciones, la probabilidad de éxito, el período de
+    recuperación, los cuidados post-operatorios requeridos, así como las alternativas de tratamiento disponibles.</p>
+    <p>Entiendo que durante el procedimiento puede ser necesario realizar modificaciones o procedimientos adicionales
+    no previstos, si la situación clínica así lo requiere para preservar mi salud o mi vida, y otorgo mi
+    consentimiento para ello.</p>
+    {% endif %}
+
+    {% if tipo != 'no_consentimiento' %}
+    <p>Confirmo que he leído y comprendido el contenido de este documento, que se me ha entregado copia del mismo,
+    y que firmo de manera libre y voluntaria, sin coerción ni presión de ningún tipo.</p>
+    {% endif %}
+
+  </div>{# /carta-body #}
+
+  {# Firmas — solo para los consentimientos que requieren firma; no_consentimiento se firma solo cuando el paciente decide rechazar #}
+  {% if tipo != 'no_consentimiento' %}
+  <div class="firma-block">
+
+    {# Fila 1: Paciente — Familiar/tutor #}
+    <div class="firma-row">
+      <div class="firma-cell" style="width:48%;">
+        <div class="firma-img-wrap">
+          {% if firma_cons and firma_cons.firma_imagen %}
+            <img src="{{ firma_cons.firma_imagen }}" alt="Firma paciente">
+          {% endif %}
+        </div>
+        <div class="firma-linea">
+          <div class="firma-nombre">{{ patient.nombre_completo | upper }}</div>
+          <div class="firma-label">Nombre y firma del paciente</div>
+        </div>
+      </div>
+      <div class="firma-cell" style="width:4%;">&nbsp;</div>
+      <div class="firma-cell" style="width:48%;">
+        <div class="firma-img-wrap">
+          {% if firma_cons and firma_cons.familiar_firma %}
+            <img src="{{ firma_cons.familiar_firma }}" alt="Firma familiar">
+          {% endif %}
+        </div>
+        <div class="firma-linea">
+          <div class="firma-nombre">
+            {%- if firma_cons and firma_cons.familiar_nombre -%}
+              {{ firma_cons.familiar_nombre | upper }}
+            {%- elif patient.contacto_emergencia_nombre -%}
+              {{ patient.contacto_emergencia_nombre | upper }}
+            {%- else -%}&nbsp;
+            {%- endif -%}
+          </div>
+          <div class="firma-label">Nombre y firma del familiar o tutor legal</div>
+        </div>
+      </div>
+    </div>
+
+    {# Fila 2: Testigo 1 — Testigo 2 #}
+    <div class="firma-row">
+      <div class="firma-cell" style="width:48%;">
+        <div class="firma-img-wrap">
+          {% if firma_cons and firma_cons.testigo1_firma %}
+            <img src="{{ firma_cons.testigo1_firma }}" alt="Firma testigo 1">
+          {% endif %}
+        </div>
+        <div class="firma-linea">
+          <div class="firma-nombre">
+            {%- if firma_cons and firma_cons.testigo1_nombre -%}
+              {{ firma_cons.testigo1_nombre | upper }}
+            {%- else -%}&nbsp;
+            {%- endif -%}
+          </div>
+          <div class="firma-label">Nombre y firma del testigo 1</div>
+        </div>
+      </div>
+      <div class="firma-cell" style="width:4%;">&nbsp;</div>
+      <div class="firma-cell" style="width:48%;">
+        <div class="firma-img-wrap">
+          {% if firma_cons and firma_cons.testigo2_firma %}
+            <img src="{{ firma_cons.testigo2_firma }}" alt="Firma testigo 2">
+          {% endif %}
+        </div>
+        <div class="firma-linea">
+          <div class="firma-nombre">
+            {%- if firma_cons and firma_cons.testigo2_nombre -%}
+              {{ firma_cons.testigo2_nombre | upper }}
+            {%- else -%}&nbsp;
+            {%- endif -%}
+          </div>
+          <div class="firma-label">Nombre y firma del testigo 2</div>
+        </div>
+      </div>
+    </div>
+
+    {# Fila 3: Médico tratante #}
+    <div class="firma-row">
+      <div class="firma-cell" style="width:52%;">&nbsp;</div>
+      <div class="firma-cell" style="width:48%;">
+        <div class="firma-img-wrap">&nbsp;</div>
+        <div class="firma-linea">
+          <div class="firma-nombre">{{ medico }}</div>
+          <div class="firma-label">Nombre, firma y sello del médico tratante</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  {% endif %}{# /no_consentimiento guard #}
+
+</div>{# /consent-doc #}
+{% endmacro %}
+
+{{ render_consent('hospitalizacion',   cons_map.get('hospitalizacion')) }}
+{{ render_consent('no_consentimiento', cons_map.get('no_consentimiento')) }}
+{{ render_consent('anestesia',         cons_map.get('anestesia')) }}
+{{ render_consent('procedimiento',     cons_map.get('procedimiento')) }}
+
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: letter; margin: 18mm 15mm; }
+  body { font-family: Arial, sans-serif; font-size: 9pt; color: #111; }
+  .header-table { width: 100%; border-collapse: collapse; margin-bottom: 6pt; }
+  .header-table td { border: 1px solid #555; padding: 4pt 6pt; vertical-align: middle; }
+  .logo-cell { width: 70pt; text-align: center; }
+  .logo-cell img { max-height: 40pt; }
+  .title-cell { text-align: center; }
+  .title-cell .doc-title { font-size: 11pt; font-weight: bold; }
+  .title-cell .doc-sub { font-size: 8.5pt; }
+  .code-cell { width: 90pt; font-size: 8pt; text-align: center; }
+  .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 8pt; }
+  .meta-table td { border: 1px solid #999; padding: 3pt 5pt; font-size: 8.5pt; }
+  .meta-table .label { font-weight: bold; background: #f0f0f0; width: 28%; }
+  .section-title { font-weight: bold; background: #dde4ef; border: 1px solid #555;
+                   padding: 3pt 6pt; margin-bottom: 0; font-size: 8.5pt; }
+  .section-body  { border: 1px solid #999; border-top: none; padding: 5pt 6pt;
+                   min-height: 60pt; margin-bottom: 10pt; font-size: 8.5pt;
+                   white-space: pre-wrap; }
+  .badge-ok  { color: #155724; font-weight: bold; }
+  .badge-warn { color: #856404; font-weight: bold; }
+  .firma-table { width: 100%; border-collapse: collapse; margin-top: 16pt; }
+  .firma-table td { width: 50%; padding: 4pt 10pt; text-align: center; border: 1px solid #999; }
+  .firma-line { border-bottom: 1px solid #333; margin: 20pt 20pt 4pt 20pt; }
+  .firma-label { font-size: 8pt; }
+  .firma-pendiente { color: #666; font-size: 7.5pt; }
+  .fotos-grid { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }
+  .fotos-grid td { width: 33.33%; padding: 4pt; text-align: center; vertical-align: top; }
+  .fotos-grid img { max-width: 100%; max-height: 130pt; border: 1px solid #999; }
+  .foto-cap { font-size: 7.5pt; color: #444; margin-top: 2pt; }
+</style>
+</head>
+<body>
+
+{# ── Encabezado ── #}
+<table class="header-table">
+  <tr>
+    <td class="logo-cell">
+      <img src="{{ hms_logo_pdf_url }}" alt="Logo">
+    </td>
+    <td class="title-cell">
+      <div class="doc-title">REPORTE DE CONTROL DE FAUNA NOCIVA INTERNO</div>
+      <div class="doc-sub">{{ hms_org_name }} — Departamento de Mantenimiento</div>
+    </td>
+    <td class="code-cell">
+      <div><strong>Código:</strong> MNT-PR-003-01</div>
+      <div><strong>Rev.:</strong> 01</div>
+      <div><strong>Fecha emisión:</strong><br>{{ reg.fecha.strftime('%d/%m/%Y') }}</div>
+    </td>
+  </tr>
+</table>
+
+{# ── Datos generales ── #}
+<table class="meta-table">
+  <tr>
+    <td class="label">Fecha de inspección</td>
+    <td>{{ reg.fecha.strftime('%d/%m/%Y') }}</td>
+    <td class="label">Quincena</td>
+    <td>{{ 'Primera (días 1–15)' if reg.quincena == 1 else 'Segunda (días 16–31)' }}</td>
+  </tr>
+  <tr>
+    <td class="label">Inspector</td>
+    <td>{{ reg.inspector.nombre_completo if reg.inspector else '—' }}</td>
+    <td class="label">Próxima inspección</td>
+    <td>{{ reg.proxima_inspeccion.strftime('%d/%m/%Y') if reg.proxima_inspeccion else '—' }}</td>
+  </tr>
+  <tr>
+    <td class="label">Estado general</td>
+    <td colspan="3">
+      {% if reg.tiene_hallazgos %}
+        <span class="badge-warn">⚠ Con hallazgos — se requieren acciones correctivas</span>
+      {% else %}
+        <span class="badge-ok">✓ Sin hallazgos — instalaciones en condiciones normales</span>
+      {% endif %}
+    </td>
+  </tr>
+</table>
+
+{# ── Hallazgos ── #}
+<div class="section-title">Hallazgos</div>
+<div class="section-body">{{ reg.observaciones or '—' }}</div>
+
+{# ── Acciones correctivas ── #}
+{% if reg.acciones_correctivas %}
+<div class="section-title">Acciones correctivas</div>
+<div class="section-body">{{ reg.acciones_correctivas }}</div>
+{% endif %}
+
+{# ── Evidencia fotográfica ── #}
+{% set fotos = reg.fotos.all() %}
+{% if fotos %}
+<div class="section-title">Evidencia fotográfica</div>
+<table class="fotos-grid">
+  {% for foto in fotos %}
+  {% if loop.index0 % 3 == 0 %}<tr>{% endif %}
+  <td>
+    <img src="{{ url_for('static', filename='uploads/fauna_nociva/' ~ foto.filename, _external=True) }}" alt="evidencia">
+    {% if foto.descripcion %}<div class="foto-cap">{{ foto.descripcion }}</div>{% endif %}
+  </td>
+  {% if loop.index % 3 == 0 or loop.last %}</tr>{% endif %}
+  {% endfor %}
+</table>
+{% endif %}
+
+{# ── Firmas ── #}
+<table class="firma-table">
+  <tr>
+    <td>
+      {% if reg.inspector and reg.inspector.firma_imagen %}
+        <img src="{{ firma_src(reg.inspector.firma_imagen) }}"
+             style="max-height:36pt; max-width:120pt; display:block; margin:4pt auto 2pt auto;">
+      {% else %}
+        <div class="firma-line"></div>
+      {% endif %}
+      <div class="firma-label">
+        <strong>Inspeccionó</strong><br>
+        {{ reg.inspector.nombre_completo if reg.inspector else '________________________' }}
+        {% if reg.inspector and not reg.inspector.firma_imagen %}<br><span class="firma-pendiente">Firma no registrada</span>{% endif %}
+      </div>
+    </td>
+    <td>
+      {% if reg.aprobado_rs and reg.aprobador_rs and reg.aprobador_rs.firma_imagen %}
+        <img src="{{ firma_src(reg.aprobador_rs.firma_imagen) }}"
+             style="max-height:36pt; max-width:120pt; display:block; margin:4pt auto 2pt auto;">
+      {% else %}
+        <div class="firma-line"></div>
+      {% endif %}
+      <div class="firma-label">
+        <strong>Responsable Sanitario</strong><br>
+        {% if reg.aprobado_rs and reg.aprobador_rs %}
+          {{ reg.aprobador_rs.nombre_completo }}<br>
+          <small>{{ reg.aprobacion_fecha.strftime('%d/%m/%Y') if reg.aprobacion_fecha else '' }}</small>
+          {% if not reg.aprobador_rs.firma_imagen %}<br><span class="firma-pendiente">Firma no registrada</span>{% endif %}
+        {% else %}
+          <span class="firma-pendiente">Pendiente de aprobación</span>
+        {% endif %}
+      </div>
+    </td>
+  </tr>
+</table>
+
+</body>
+</html>

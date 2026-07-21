@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block title %}Bitácoras de Control Operativo{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-clipboard2-check me-2 text-success"></i>Bitácoras de Control Operativo</h4>
+    <small class="text-muted">Registros de cloración, temperatura, plagas, fauna nociva, calibración y generador</small>
+  </div>
+  <a href="{{ url_for('mantenimiento.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-tools me-1"></i>Ir a Mantenimiento
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+
+  {# ── Cloración ── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <span class="fw-semibold"><i class="bi bi-droplet-fill me-2 text-info"></i>Cloración de Agua</span>
+        <span class="badge bg-secondary">Semanal</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Semana</th><th>Fecha</th><th>Aprobación</th><th></th></tr></thead>
+            <tbody>
+              {% for r in ult_clor %}
+              <tr>
+                <td class="fw-semibold">Sem. {{ r.semana }}/{{ r.anio }}</td>
+                <td class="small">{{ r.fecha_registro.strftime('%d/%m/%Y') }}</td>
+                <td>
+                  {% if r.aprobado_mensual %}<span class="badge bg-success">Aprobado</span>
+                  {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+                </td>
+                <td>
+                  <a href="{{ url_for('ctrl_bitacoras.cloracion_detalle', cloracion_id=r.id) }}"
+                     class="btn btn-outline-primary btn-sm py-0 px-1"><i class="bi bi-eye"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-2 small">Sin registros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer py-2 d-flex gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.cloracion_hub') }}" class="btn btn-outline-info btn-sm">
+          <i class="bi bi-list-ul me-1"></i>Ver todos
+        </a>
+        <a href="{{ url_for('ctrl_bitacoras.cloracion_nuevo') }}" class="btn btn-info btn-sm text-white">
+          <i class="bi bi-plus-circle me-1"></i>Nuevo registro
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Temperatura ── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <span class="fw-semibold"><i class="bi bi-thermometer-half me-2 text-danger"></i>Temperatura</span>
+        <span class="badge bg-secondary">Mensual</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Equipo</th><th>Periodo</th><th>Aprobación</th><th></th></tr></thead>
+            <tbody>
+              {% for r in ult_temp %}
+              <tr>
+                <td class="small">{{ equipos_temp.get(r.equipo_tipo, r.equipo_tipo or '—') }}</td>
+                <td class="small">{{ '%02d/%s'|format(r.mes, r.anio) }}</td>
+                <td>
+                  {% if r.aprobado_completo %}<span class="badge bg-success">Aprobado</span>
+                  {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+                </td>
+                <td>
+                  <a href="{{ url_for('ctrl_bitacoras.temperatura_detalle', temp_id=r.id) }}"
+                     class="btn btn-outline-primary btn-sm py-0 px-1"><i class="bi bi-eye"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-2 small">Sin registros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer py-2 d-flex gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.temperatura_hub') }}" class="btn btn-outline-danger btn-sm">
+          <i class="bi bi-list-ul me-1"></i>Ver todos
+        </a>
+        <a href="{{ url_for('ctrl_bitacoras.temperatura_nuevo') }}" class="btn btn-danger btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>Nuevo registro
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Plagas / Fauna Nociva ── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <span class="fw-semibold"><i class="bi bi-bug me-2 text-warning"></i>Control de Plagas / Fauna Nociva</span>
+      </div>
+      <div class="card-body p-0">
+        {# Últimas fumigaciones externas #}
+        <div class="px-3 pt-2 pb-1">
+          <div class="small fw-semibold text-muted mb-1">Fumigaciones externas (MNT-PR-002)</div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Fecha</th><th>Empresa</th><th>Aprobación</th><th></th></tr></thead>
+            <tbody>
+              {% for r in ult_plag %}
+              <tr>
+                <td class="small">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+                <td class="small">{{ r.empresa or '—' }}</td>
+                <td>
+                  {% if r.aprobado_completo %}<span class="badge bg-success">Aprobado</span>
+                  {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+                </td>
+                <td>
+                  <a href="{{ url_for('ctrl_bitacoras.plagas_detalle', plagas_id=r.id) }}"
+                     class="btn btn-outline-primary btn-sm py-0 px-1"><i class="bi bi-eye"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-2 small">Sin registros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {# Últimos reportes internos quincenal #}
+        <div class="px-3 pt-2 pb-1 border-top">
+          <div class="small fw-semibold text-muted mb-1">Inspección interna quincenal (MNT-PR-003-01)</div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Fecha</th><th>Quincena</th><th>Hallazgos</th><th></th></tr></thead>
+            <tbody>
+              {% for r in ult_fauna %}
+              <tr>
+                <td class="small">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+                <td class="small">{{ 'Q1' if r.quincena == 1 else 'Q2' }}</td>
+                <td>
+                  {% if r.tiene_hallazgos %}<span class="badge bg-warning text-dark">Con hallazgos</span>
+                  {% else %}<span class="badge bg-success">Sin hallazgos</span>{% endif %}
+                </td>
+                <td>
+                  <a href="{{ url_for('ctrl_bitacoras.fauna_detalle', fauna_id=r.id) }}"
+                     class="btn btn-outline-primary btn-sm py-0 px-1"><i class="bi bi-eye"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-2 small">Sin registros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer py-2 d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('ctrl_bitacoras.plagas_hub') }}" class="btn btn-outline-warning btn-sm">
+          <i class="bi bi-list-ul me-1"></i>Fumigaciones
+        </a>
+        <a href="{{ url_for('ctrl_bitacoras.plagas_nuevo') }}" class="btn btn-warning btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>Nueva fumigación
+        </a>
+        <a href="{{ url_for('ctrl_bitacoras.fauna_hub') }}" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-list-ul me-1"></i>Reportes internos
+        </a>
+        <a href="{{ url_for('ctrl_bitacoras.fauna_nuevo') }}" class="btn btn-success btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>Nuevo reporte quincenal
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Calibración ── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <span class="fw-semibold"><i class="bi bi-sliders me-2 text-primary"></i>Calibración de Equipos</span>
+        <span class="badge bg-secondary">Semestral</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Fecha</th><th>Equipo</th><th>Resultado</th><th></th></tr></thead>
+            <tbody>
+              {% for r in ult_cal %}
+              <tr>
+                <td class="small">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+                <td class="small">{{ r.equipo or '—' }}</td>
+                <td>
+                  {% if r.resultado == 'conforme' %}<span class="badge bg-success">Conforme</span>
+                  {% elif r.resultado == 'ajustado' %}<span class="badge bg-warning text-dark">Ajustado</span>
+                  {% elif r.resultado == 'no_conforme' %}<span class="badge bg-danger">No conforme</span>
+                  {% else %}<span class="badge bg-secondary">—</span>{% endif %}
+                </td>
+                <td>
+                  <a href="{{ url_for('ctrl_bitacoras.calibracion_detalle', cal_id=r.id) }}"
+                     class="btn btn-outline-primary btn-sm py-0 px-1"><i class="bi bi-eye"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-2 small">Sin registros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer py-2 d-flex gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.calibracion_hub') }}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-list-ul me-1"></i>Ver todos
+        </a>
+        <a href="{{ url_for('ctrl_bitacoras.calibracion_nuevo') }}" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>Nuevo registro
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Generador Eléctrico ── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <span class="fw-semibold"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Generador Eléctrico</span>
+        <span class="badge bg-secondary">MNT-PR-002-05</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Fecha</th><th>Ítems OK</th><th>Aprobación</th><th></th></tr></thead>
+            <tbody>
+              {% for r in ult_gen %}
+              {% set ok_count = r.items | selectattr('ok') | list | length %}
+              {% set total = r.items | length %}
+              <tr>
+                <td class="small">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+                <td>
+                  {% if ok_count == total %}<span class="badge bg-success">{{ ok_count }}/{{ total }}</span>
+                  {% else %}<span class="badge bg-warning text-dark">{{ ok_count }}/{{ total }}</span>{% endif %}
+                </td>
+                <td>
+                  {% if r.aprobado_completo %}<span class="badge bg-success">Completa</span>
+                  {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+                </td>
+                <td>
+                  <a href="{{ url_for('ctrl_bitacoras.generador_detalle', gen_id=r.id) }}"
+                     class="btn btn-outline-primary btn-sm py-0 px-1"><i class="bi bi-eye"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-2 small">Sin registros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer py-2 d-flex gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.generador_hub') }}" class="btn btn-outline-warning btn-sm">
+          <i class="bi bi-list-ul me-1"></i>Ver todos
+        </a>
+        <a href="{{ url_for('ctrl_bitacoras.generador_nuevo') }}" class="btn btn-warning btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>Nuevo checklist
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Bitácoras Genéricas ── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <span class="fw-semibold"><i class="bi bi-journal-text me-2 text-secondary"></i>Bitácoras Genéricas</span>
+        <span class="badge bg-secondary">Texto libre</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Plan</th><th>Periodo</th><th></th></tr></thead>
+            <tbody>
+              {% for r in ult_generica %}
+              <tr>
+                <td class="small fw-semibold">{{ r.plan.nombre if r.plan else '—' }}</td>
+                <td class="small">{{ r.fecha_inicio.strftime('%d/%m/%Y') }} – {{ r.fecha_fin.strftime('%d/%m/%Y') }}</td>
+                <td>
+                  <a href="{{ url_for('ctrl_bitacoras.generica_detalle', bitacora_id=r.id) }}"
+                     class="btn btn-outline-primary btn-sm py-0 px-1"><i class="bi bi-eye"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="text-center text-muted py-2 small">Sin registros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer py-2 d-flex gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.generica_hub') }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-list-ul me-1"></i>Ver todas
+        </a>
+        <span class="text-muted small align-self-center">Se registran desde su plan</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

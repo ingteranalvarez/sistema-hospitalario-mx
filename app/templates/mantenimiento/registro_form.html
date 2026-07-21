@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Registro de Mantenimiento{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Nuevo registro de mantenimiento</h4>
+  <a href="{{ url_for('mantenimiento.registros') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Historial
+  </a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" id="formRegistro">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="row g-3">
+
+        {# Tipo #}
+        <div class="col-md-4">
+          <label class="form-label">Tipo de mantenimiento <span class="text-danger">*</span></label>
+          <select name="tipo" id="selectTipo" class="form-select" required>
+            <option value="programado"    {{ 'selected' if not plan_pre == None and plan_pre }}>Programado</option>
+            <option value="no_programado" {{ 'selected' if not plan_pre }}>No programado</option>
+          </select>
+        </div>
+
+        {# Fecha #}
+        <div class="col-md-3">
+          <label class="form-label">Fecha <span class="text-danger">*</span></label>
+          <input type="date" name="fecha" class="form-control" value="{{ hoy }}" required>
+        </div>
+
+        {# Estado #}
+        <div class="col-md-3">
+          <label class="form-label">Estado</label>
+          <select name="estado" class="form-select">
+            <option value="completado">Completado</option>
+            <option value="con_observaciones">Con observaciones</option>
+          </select>
+        </div>
+
+        {# Plan (programado) #}
+        <div class="col-md-4" id="camposProgramado">
+          <label class="form-label">Área</label>
+          <select name="area_id" id="selectArea" class="form-select">
+            <option value="">— Seleccionar área —</option>
+            {% for a in areas %}
+            <option value="{{ a.id }}">{{ a.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4" id="campoPlan">
+          <label class="form-label">Plan de mantenimiento</label>
+          <select name="plan_id" id="selectPlan" class="form-select">
+            <option value="">— Seleccionar plan —</option>
+            {% for p in planes %}
+            <option value="{{ p.id }}" {{ 'selected' if plan_pre == p.id }}
+                    data-area="{{ p.area_id or '' }}">
+              {{ p.nombre }}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="form-text" id="instruccionesPlan"></div>
+        </div>
+
+        {# No programado: referencia libre #}
+        <div class="col-md-8" id="camposNoProgramado" style="display:none;">
+          <label class="form-label">Área / Referencia</label>
+          <div class="row g-2">
+            <div class="col-md-5">
+              <select name="area_id" class="form-select" id="selectAreaNP">
+                <option value="">— Área (opcional) —</option>
+                {% for a in areas %}
+                <option value="{{ a.id }}">{{ a.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-7">
+              <input type="text" name="equipo_ref" class="form-control"
+                     placeholder="Referencia libre (ej. foco fachada)"
+                     maxlength="200">
+            </div>
+          </div>
+        </div>
+
+        {# Observaciones #}
+        <div class="col-12">
+          <label class="form-label">Observaciones / Descripción del trabajo</label>
+          <textarea name="observaciones" class="form-control" rows="4"
+                    placeholder="Describe el trabajo realizado, hallazgos, materiales usados..."></textarea>
+        </div>
+
+        {# Evidencia #}
+        <div class="col-12">
+          <label class="form-label">Evidencia</label>
+          <div class="row g-2">
+            <div class="col-md-3">
+              <select name="tipo_foto" class="form-select form-select-sm">
+                <option value="general">General</option>
+                <option value="antes">Antes</option>
+                <option value="despues">Después</option>
+              </select>
+            </div>
+            <div class="col-md-9">
+              <input type="file" name="fotos" class="form-control form-control-sm"
+                     accept="image/*,application/pdf,.pdf" multiple>
+              <div class="form-text">Puedes seleccionar fotos y PDFs. Formatos: JPG, PNG, HEIC, PDF.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-4">
+        <a href="{{ url_for('mantenimiento.registros') }}" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" id="btnGuardarReg" class="btn btn-success">
+          <i class="bi bi-save"></i> Guardar registro
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const selectTipo   = document.getElementById('selectTipo');
+const campoProg    = document.getElementById('camposProgramado');
+const campoPlan    = document.getElementById('campoPlan');
+const campoNoProg  = document.getElementById('camposNoProgramado');
+const selectArea   = document.getElementById('selectArea');
+const selectPlan   = document.getElementById('selectPlan');
+
+function toggleTipo() {
+  const prog = selectTipo.value === 'programado';
+  campoProg.style.display    = prog ? '' : 'none';
+  campoPlan.style.display    = prog ? '' : 'none';
+  campoNoProg.style.display  = prog ? 'none' : '';
+}
+selectTipo.addEventListener('change', toggleTipo);
+toggleTipo();
+
+// Filtrar planes por área seleccionada
+selectArea.addEventListener('change', function() {
+  const areaId = this.value;
+  Array.from(selectPlan.options).forEach(opt => {
+    if (!opt.value) return;
+    opt.style.display = (!areaId || opt.dataset.area === areaId) ? '' : 'none';
+  });
+  selectPlan.value = '';
+});
+
+// Pre-seleccionar área cuando viene ?plan=
+{% if plan_pre %}
+(function(){
+  const opt = selectPlan.querySelector('option[value="{{ plan_pre }}"]');
+  if (opt) {
+    const areaId = opt.dataset.area;
+    if (areaId) {
+      selectArea.value = areaId;
+      selectArea.dispatchEvent(new Event('change'));
+    }
+    selectPlan.value = '{{ plan_pre }}';
+  }
+})();
+{% endif %}
+
+document.querySelector('form').addEventListener('submit', function() {
+  const btn = document.getElementById('btnGuardarReg');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
+  }
+});
+</script>
+{% endblock %}

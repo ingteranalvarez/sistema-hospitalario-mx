@@ -1,0 +1,502 @@
+{% extends "base.html" %}
+{% block title %}Reg. Enf. Recuperación — {{ expediente.numero }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.sv-input { width:60px; font-size:0.72rem; padding:2px 3px; text-align:center; }
+.med-input { font-size:0.8rem; padding:3px 4px; }
+.aldrete-radio label { cursor:pointer; margin:0 3px; font-size:0.8rem; }
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { padding:0; margin:0; font-family:Arial,sans-serif; font-size:9pt; }
+  body { font-size:9pt; }
+  @page { margin:1cm; size:letter; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{# ── Barra acciones ── #}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Expediente</a>
+    <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">
+      <i class="bi bi-clipboard2-heart me-2" style="color:var(--brand-blue);"></i>
+      Registro de Enfermería — Recuperación Post-Qx
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('expediente.reg_enf_recuperacion_pdf', expediente_id=expediente.id) }}"
+       target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"
+       title="Descargar PDF en blanco para llenar a mano">
+      <i class="bi bi-file-earmark-pdf me-1"></i>PDF en blanco
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+  </div>
+</div>
+
+{% if reg %}
+<div class="alert alert-success py-2 no-print">
+  <i class="bi bi-check-circle me-1"></i>
+  Registro guardado · Última actualización: {{ reg.updated_at | local_dt }}
+</div>
+{% else %}
+<div class="alert alert-info py-2 no-print">
+  <i class="bi bi-info-circle me-1"></i>Aún no hay datos. Llena el formulario y guarda.
+</div>
+{% endif %}
+
+{# ════════════════════════ FORMULARIO DIGITAL ════════════════════════ #}
+{% if puede_editar %}
+<form method="POST" id="form-enf-rec" class="no-print">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="sv_json"       id="sv_json_hidden">
+  <input type="hidden" name="sv_horas_json" id="sv_horas_hidden">
+  <input type="hidden" name="dolor_json"    id="dolor_json_hidden">
+  <input type="hidden" name="med_json"      id="med_json_hidden">
+
+  {# Encabezado #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-calendar3 me-2"></i>Datos del procedimiento</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Fecha</label>
+          <input type="text" name="fecha" class="form-control" placeholder="dd/mm/aaaa"
+                 value="{{ reg.fecha or fecha_default if reg else fecha_default }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Hora ingreso</label>
+          <input type="text" name="hora_ingreso" class="form-control" placeholder="HH:MM"
+                 value="{{ reg.hora_ingreso or '' if reg else '' }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Hora egreso</label>
+          <input type="text" name="hora_egreso" class="form-control" placeholder="HH:MM"
+                 value="{{ reg.hora_egreso or '' if reg else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Cirujano</label>
+          <input type="text" name="nombre_cirujano" class="form-control"
+                 value="{{ reg.nombre_cirujano or '' if reg else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Anestesiólogo</label>
+          <input type="text" name="nombre_anestesiologo" class="form-control"
+                 value="{{ reg.nombre_anestesiologo or '' if reg else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Tipo de anestesia</label>
+          <input type="text" name="tipo_anestesia" class="form-control"
+                 value="{{ reg.tipo_anestesia or '' if reg else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Destino al egreso</label>
+          <select name="destino" class="form-select">
+            <option value="">— Seleccionar —</option>
+            {% for val, lbl in [('piso','Piso'), ('uciq','UCIQ'), ('domicilio','Domicilio'), ('otro','Otro')] %}
+            <option value="{{ val }}" {% if reg and reg.destino == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Otro destino</label>
+          <input type="text" name="destino_otro" class="form-control"
+                 value="{{ reg.destino_otro or '' if reg else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# Signos vitales post-op #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-activity me-2"></i>Signos Vitales Post-operatorios</div>
+    <div class="card-body p-2">
+      <p class="small text-muted no-print">Anota la hora en los encabezados y los valores por columna.</p>
+      <div class="table-responsive">
+        {% set sv_params_rec = ['Presión arterial', 'FC (lpm)', 'FR (rpm)', 'Temperatura (°C)', 'SpO₂ (%)', 'EVA'] %}
+        <table class="table table-bordered table-sm" id="sv-table">
+          <thead class="table-light">
+            <tr>
+              <th style="width:150px;">Parámetro</th>
+              {% for i in range(10) %}
+              <th class="text-center" style="width:80px;">
+                Hora:<br>
+                <input type="text" class="form-control form-control-sm sv-hora" style="width:65px;"
+                       data-col="{{ i }}" placeholder="--:--">
+              </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for param in sv_params_rec %}
+            <tr>
+              <td class="small fw-semibold">{{ param }}</td>
+              {% for j in range(10) %}
+              <td><input type="text" class="form-control sv-input sv-cell"
+                         data-param="{{ loop.parent.index0 }}" data-col="{{ loop.index0 }}"
+                         value=""></td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {# Revaloración del dolor #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-thermometer-half me-2"></i>Revaloración del Dolor</div>
+    <div class="card-body p-2">
+      <table class="table table-sm table-bordered" id="dolor-table">
+        <thead class="table-light">
+          <tr>
+            <th style="width:80px;">Hora</th>
+            <th style="width:100px;">Nivel del dolor</th>
+            <th style="width:150px;">Localización</th>
+            <th>Características</th>
+            <th style="width:180px;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="dolor-body">
+          {% for i in range(4) %}
+          <tr>
+            <td><input type="text" class="form-control med-input dolor-hora"></td>
+            <td><input type="text" class="form-control med-input dolor-nivel" placeholder="0–10"></td>
+            <td><input type="text" class="form-control med-input dolor-local"></td>
+            <td><input type="text" class="form-control med-input dolor-caract"></td>
+            <td><input type="text" class="form-control med-input dolor-acc"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# Medicamentos #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-capsule me-2"></i>Medicamentos y Soluciones</div>
+    <div class="card-body p-2">
+      <table class="table table-sm table-bordered">
+        <thead class="table-light">
+          <tr>
+            <th style="width:80px;">Hora</th>
+            <th>Medicamento / Solución</th>
+            <th style="width:90px;">Dosis</th>
+            <th style="width:70px;">Vía</th>
+            <th style="width:180px;">Dilución / Vel. infusión</th>
+          </tr>
+        </thead>
+        <tbody id="med-body">
+          {% for i in range(6) %}
+          <tr>
+            <td><input type="text" class="form-control med-input med-hora"></td>
+            <td><input type="text" class="form-control med-input med-med"></td>
+            <td><input type="text" class="form-control med-input med-dosis"></td>
+            <td><input type="text" class="form-control med-input med-via"></td>
+            <td><input type="text" class="form-control med-input med-dil"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# Valoración de Aldrete #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-clipboard-check me-2"></i>Valoración de Aldrete</div>
+    <div class="card-body">
+      {% set aldrete_items = [
+        ('aldrete_actividad', 'Actividad muscular', ['No mueve (0)', 'Mueve 2 extr. (1)', 'Mueve 4 extr. (2)']),
+        ('aldrete_respiracion', 'Respiración', ['No respira espontáneamente (0)', 'Limitada / disnea (1)', 'Amplia, tose libre (2)']),
+        ('aldrete_circulacion', 'Circulación (TA)', ['±50% pre-anest. (0)', '±20–49% (1)', '±20% (2)']),
+        ('aldrete_conciencia', 'Conciencia', ['No responde (0)', 'Responde al llamado (1)', 'Despierto y contesta (2)']),
+        ('aldrete_oxigenacion', 'Oxigenación (SpO₂)', ['<90% con O₂ (0)', '90–94% con O₂ (1)', '95–100% aire (2)']),
+      ] %}
+      <div class="row g-3">
+        {% for campo, titulo, opciones in aldrete_items %}
+        {% set val = reg[campo] if reg and reg[campo] is not none else -1 %}
+        <div class="col-md-6 col-lg-4">
+          <div class="border rounded p-2">
+            <label class="form-label small fw-semibold d-block">{{ titulo }}</label>
+            {% for opcion in opciones %}
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="{{ campo }}" value="{{ loop.index0 }}"
+                     id="{{ campo }}_{{ loop.index0 }}"
+                     {% if val == loop.index0 %}checked{% endif %}>
+              <label class="form-check-label small" for="{{ campo }}_{{ loop.index0 }}">{{ opcion }}</label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% set total = reg.aldrete_total if reg else none %}
+      <div class="mt-3 p-2 border rounded bg-light">
+        <span class="fw-semibold">Total Aldrete:</span>
+        {% if total is not none %}
+        <span class="badge {{ 'bg-success' if total >= 9 else 'bg-warning text-dark' }} ms-2 fs-6">{{ total }}/10</span>
+        <span class="text-muted small ms-2">{{ '✓ Alta de recuperación' if total >= 9 else '⚠ Requiere evaluación' }}</span>
+        {% else %}
+        <span class="text-muted ms-2">— (completa los criterios arriba)</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# Reporte por turno #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-chat-left-text me-2"></i>Reporte de Enfermería</div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for turno, key in [('Matutino', 'mat'), ('Vespertino', 'ves'), ('Nocturno', 'noc')] %}
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Turno {{ turno }}</label>
+          <textarea name="reporte_{{ key }}" class="form-control" rows="4"
+                    placeholder="Reporte...">{{ (reg['reporte_' ~ key] or '') if reg else '' }}</textarea>
+          <input type="text" name="nombre_enf_{{ key }}" class="form-control form-control-sm mt-1"
+                 placeholder="Nombre enfermera(o)"
+                 value="{{ (reg['nombre_enf_' ~ key] or '') if reg else '' }}">
+          <input type="text" name="cedula_enf_{{ key }}" class="form-control form-control-sm mt-1"
+                 placeholder="Cédula"
+                 value="{{ (reg['cedula_enf_' ~ key] or '') if reg else '' }}">
+          <input type="text" name="supervisor_{{ key }}" class="form-control form-control-sm mt-1"
+                 placeholder="Supervisor"
+                 value="{{ (reg['supervisor_' ~ key] or '') if reg else '' }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2 mb-4">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}" class="btn btn-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-success" onclick="serializeAll()">
+      <i class="bi bi-save me-1"></i>Guardar registro
+    </button>
+  </div>
+</form>
+{% else %}
+<div class="alert alert-warning no-print">Solo lectura — no tienes permiso de edición de enfermería.</div>
+{% endif %}
+
+{# ════════════════════════ VISTA IMPRESIÓN ════════════════════════ #}
+<div class="print-area" style="display:none;">
+  <div style="text-align:center; margin-bottom:6pt; padding-bottom:4pt; border-bottom:2px solid #000;">
+    <p style="font-weight:bold; font-size:13pt; margin:0; text-transform:uppercase;">{{ hms_org_name }}</p>
+    <p style="font-size:8pt; margin:0;">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <p style="font-weight:bold; font-size:11pt; text-transform:uppercase; margin:3pt 0 0;">Registro de Enfermería en Recuperación Post-Quirúrgica</p>
+    <p style="font-size:8pt; color:#555; margin:0;">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8.5pt;">
+    <tr>
+      <td style="border:1px solid #000; padding:3px 5px; width:38%;"><b>Paciente:</b> {{ patient.nombre_completo }}</td>
+      <td style="border:1px solid #000; padding:3px 5px; width:14%;"><b>Edad:</b> {{ patient.edad or '___' }} años</td>
+      <td style="border:1px solid #000; padding:3px 5px; width:8%;"><b>Sexo:</b> {{ 'M' if patient.sexo == 'M' else 'F' if patient.sexo == 'F' else '___' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Fecha:</b> {{ reg.fecha or '___________' if reg else '___________' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>Diagnóstico / Procedimiento:</b> {{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>Alergias:</b> {{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Cirujano:</b> {{ reg.nombre_cirujano or '____________________' if reg else '____________________' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Anestesiólogo:</b> {{ reg.nombre_anestesiologo or '____________________' if reg else '____________________' }}</td>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>Tipo anestesia:</b> {{ reg.tipo_anestesia or '________________________' if reg else '________________________' }}</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Hora ingreso:</b> {{ reg.hora_ingreso or '_______' if reg else '_______' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Hora egreso:</b> {{ reg.hora_egreso or '_______' if reg else '_______' }}</td>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>Destino:</b>
+        {% if reg and reg.destino %}
+          {% if reg.destino == 'piso' %}Piso{% elif reg.destino == 'uciq' %}UCIQ{% elif reg.destino == 'domicilio' %}Domicilio{% else %}{{ reg.destino_otro or 'Otro' }}{% endif %}
+        {% else %} ☐ Piso &nbsp; ☐ UCIQ &nbsp; ☐ Domicilio &nbsp; ☐ Otro
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+
+  {# Signos vitales - impresión #}
+  {% set sv_params_p = ['Presión arterial', 'FC (lpm)', 'FR (rpm)', 'Temperatura (°C)', 'SpO₂ (%)', 'EVA'] %}
+  {% set sv_data = reg.sv if reg else {} %}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Signos Vitales Post-operatorios</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8pt;">
+    <tr>
+      <th style="border:1px solid #000; padding:2px 4px; background:#f0f0f0; width:22%;">Parámetro</th>
+      {% for j in range(10) %}
+      <th style="border:1px solid #000; padding:2px; background:#f0f0f0; text-align:center; width:7.8%;">Hora</th>
+      {% endfor %}
+    </tr>
+    {% for i in range(sv_params_p | length) %}
+    <tr style="height:16pt;">
+      <td style="border:1px solid #000; padding:2px 4px;">{{ sv_params_p[i] }}</td>
+      {% set row = sv_data.get(i|string, []) %}
+      {% for j in range(10) %}
+      <td style="border:1px solid #000; padding:2px; text-align:center; font-size:8pt;">{{ row[j] if j < row|length else '' }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Aldrete - impresión #}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Valoración de Aldrete</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8pt;">
+    <tr>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:22%;">Criterio</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0;">Descripción</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:8%; text-align:center;">Pts</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:12%; text-align:center;">Resultado</th>
+    </tr>
+    {% set aldrete_print = [
+      ('Actividad muscular', reg.aldrete_actividad if reg else none, [('No mueve las extremidades','0'),('Mueve 2 extremidades','1'),('Mueve las 4 extremidades','2')]),
+      ('Respiración', reg.aldrete_respiracion if reg else none, [('No respira espontáneamente','0'),('Limitada / disnea','1'),('Amplia y tose libremente','2')]),
+      ('Circulación', reg.aldrete_circulacion if reg else none, [('T.A. ±50%','0'),('T.A. ±20–49%','1'),('T.A. ±20%','2')]),
+      ('Conciencia', reg.aldrete_conciencia if reg else none, [('No responde','0'),('Responde al llamado','1'),('Despierto y contesta','2')]),
+      ('Oxigenación', reg.aldrete_oxigenacion if reg else none, [('SpO₂ <90%','0'),('SpO₂ 90–94% con O₂','1'),('SpO₂ 95–100%','2')]),
+    ] %}
+    {% for criterio, valor, niveles in aldrete_print %}
+    {% for desc, pts in niveles %}
+    <tr style="height:13pt;">
+      {% if loop.index0 == 0 %}<td rowspan="3" style="border:1px solid #000; padding:2px 5px; font-weight:bold; vertical-align:middle;">{{ criterio }}</td>{% endif %}
+      <td style="border:1px solid #000; padding:2px 5px; {% if valor is not none and valor|int == loop.index0 %}background:#e8f4e8;{% endif %}">{{ desc }}</td>
+      <td style="border:1px solid #000; padding:2px; text-align:center;">{{ pts }}</td>
+      {% if loop.index0 == 0 %}<td rowspan="3" style="border:1px solid #000; text-align:center; vertical-align:middle; font-size:14pt; font-weight:bold;">{{ valor if valor is not none else '' }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% endfor %}
+    <tr style="background:#f8f8e8;">
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px; font-weight:bold; text-align:right;">TOTAL ALDRETE &nbsp;(Alta ≥ 9 puntos)</td>
+      <td colspan="2" style="border:2px solid #000; padding:4px; text-align:center; font-size:14pt; font-weight:bold;">
+        {% if reg and reg.aldrete_total is not none %}{{ reg.aldrete_total }}{% endif %}
+      </td>
+    </tr>
+  </table>
+
+  {# Reporte - impresión #}
+  {% set turnos_print = [('Matutino', 'mat'), ('Vespertino', 'ves'), ('Nocturno', 'noc')] %}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Reporte de Enfermería</p>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt;">
+    <tr>
+      {% for label, _ in turnos_print %}
+      <th style="border:1px solid #000; padding:3px 5px; background:#fafafa; text-align:center; width:33%;">Turno {{ label }}</th>
+      {% endfor %}
+    </tr>
+    <tr>
+      {% for _, key in turnos_print %}
+      <td style="border:1px solid #000; padding:3px 5px; height:50pt; vertical-align:top; white-space:pre-wrap;">{{ (reg['reporte_' ~ key] or '') if reg else '' }}</td>
+      {% endfor %}
+    </tr>
+    <tr>
+      {% for _, key in turnos_print %}
+      <td style="border:1px solid #000; padding:3px 5px; font-size:7.5pt; vertical-align:top;">
+        Enfermera(o): {{ (reg['nombre_enf_' ~ key] or '___________________________') if reg else '___________________________' }}<br>
+        Cédula: {{ (reg['cedula_enf_' ~ key] or '____________') if reg else '____________' }} &nbsp; Firma: ______________<br>
+        Supervisor: {{ (reg['supervisor_' ~ key] or '____________________________') if reg else '____________________________' }}
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const SV_PREV    = {{ (reg.sv_json if reg else None) | from_json('{}') | tojson }};
+const SV_H_PREV  = {{ (reg.sv_horas_json if reg else None) | from_json('[]') | tojson }};
+const DOLOR_PREV = {{ (reg.dolor_json if reg else None) | from_json('[]') | tojson }};
+const MED_PREV   = {{ (reg.med_json if reg else None) | from_json('[]') | tojson }};
+
+// Poblar horas de SV
+SV_H_PREV.forEach((h, i) => {
+  const inp = document.querySelector(`.sv-hora[data-col="${i}"]`);
+  if (inp) inp.value = h;
+});
+
+// Poblar SV
+document.querySelectorAll('.sv-cell').forEach(inp => {
+  const p = inp.dataset.param, c = parseInt(inp.dataset.col);
+  const row = SV_PREV[p];
+  if (row && row[c] !== undefined) inp.value = row[c];
+});
+
+// Poblar dolor
+DOLOR_PREV.forEach((d, i) => {
+  const rows = document.querySelectorAll('#dolor-body tr');
+  if (!rows[i]) return;
+  rows[i].querySelector('.dolor-hora').value   = d.hora   || '';
+  rows[i].querySelector('.dolor-nivel').value  = d.nivel  || '';
+  rows[i].querySelector('.dolor-local').value  = d.local  || '';
+  rows[i].querySelector('.dolor-caract').value = d.caract || '';
+  rows[i].querySelector('.dolor-acc').value    = d.acc    || '';
+});
+
+// Poblar medicamentos
+MED_PREV.forEach((m, i) => {
+  const rows = document.querySelectorAll('#med-body tr');
+  if (!rows[i]) return;
+  rows[i].querySelector('.med-hora').value  = m.hora  || '';
+  rows[i].querySelector('.med-med').value   = m.med   || '';
+  rows[i].querySelector('.med-dosis').value = m.dosis || '';
+  rows[i].querySelector('.med-via').value   = m.via   || '';
+  rows[i].querySelector('.med-dil').value   = m.dil   || '';
+});
+
+function serializeAll() {
+  // SV
+  const sv = {};
+  const sv_h = Array(10).fill('');
+  document.querySelectorAll('.sv-hora').forEach(inp => { sv_h[parseInt(inp.dataset.col)] = inp.value.trim(); });
+  document.querySelectorAll('.sv-cell').forEach(inp => {
+    const p = inp.dataset.param, c = parseInt(inp.dataset.col);
+    if (!sv[p]) sv[p] = Array(10).fill('');
+    sv[p][c] = inp.value.trim();
+  });
+  document.getElementById('sv_json_hidden').value   = JSON.stringify(sv);
+  document.getElementById('sv_horas_hidden').value  = JSON.stringify(sv_h);
+
+  // Dolor
+  const dolor = [];
+  document.querySelectorAll('#dolor-body tr').forEach(tr => {
+    const d = {
+      hora:   tr.querySelector('.dolor-hora')?.value.trim()   || '',
+      nivel:  tr.querySelector('.dolor-nivel')?.value.trim()  || '',
+      local:  tr.querySelector('.dolor-local')?.value.trim()  || '',
+      caract: tr.querySelector('.dolor-caract')?.value.trim() || '',
+      acc:    tr.querySelector('.dolor-acc')?.value.trim()    || '',
+    };
+    if (d.hora || d.nivel) dolor.push(d);
+  });
+  document.getElementById('dolor_json_hidden').value = JSON.stringify(dolor);
+
+  // Medicamentos
+  const med = [];
+  document.querySelectorAll('#med-body tr').forEach(tr => {
+    const m = {
+      hora:  tr.querySelector('.med-hora')?.value.trim()  || '',
+      med:   tr.querySelector('.med-med')?.value.trim()   || '',
+      dosis: tr.querySelector('.med-dosis')?.value.trim() || '',
+      via:   tr.querySelector('.med-via')?.value.trim()   || '',
+      dil:   tr.querySelector('.med-dil')?.value.trim()   || '',
+    };
+    if (m.med) med.push(m);
+  });
+  document.getElementById('med_json_hidden').value = JSON.stringify(med);
+}
+
+// Print toggle
+window.addEventListener('beforeprint', () => {
+  document.querySelector('.print-area').style.display = 'block';
+  document.getElementById('form-enf-rec')?.style.setProperty('display','none','important');
+});
+window.addEventListener('afterprint', () => {
+  document.querySelector('.print-area').style.display = 'none';
+  document.getElementById('form-enf-rec')?.style.removeProperty('display');
+});
+</script>
+{% endblock %}

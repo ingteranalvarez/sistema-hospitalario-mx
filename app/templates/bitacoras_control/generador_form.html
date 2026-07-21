@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Checklist Generador{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Checklist Generador Eléctrico</h4>
+    <small class="text-muted">MNT-PR-002-05 · Versión 01 · Vigente 20/09/2024</small>
+  </div>
+  <a href="{{ url_for('ctrl_bitacoras.generador_hub') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Cancelar
+  </a>
+</div>
+
+<!-- Aviso de seguridad -->
+<div class="alert alert-warning d-flex align-items-center gap-2 fw-semibold mb-4">
+  <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+  Activar modo manual en el panel de control del equipo antes de comenzar.
+</div>
+
+<form method="POST" id="formGenerador" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">Datos generales</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label">Fecha <span class="text-danger">*</span></label>
+          <input type="date" name="fecha" class="form-control" value="{{ hoy }}" required>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label">Realizado por</label>
+          <input type="text" class="form-control" value="{{ current_user.nombre_completo }}" disabled>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">
+      <i class="bi bi-list-check me-2"></i>Ítems de inspección
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered mb-0 align-middle">
+        <thead class="table-light">
+          <tr>
+            <th style="width:44px;" class="text-center">#</th>
+            <th>Descripción</th>
+            <th style="width:90px;" class="text-center">Check</th>
+            <th style="width:260px;">Comentarios</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          {% set i = loop.index0 %}
+          <tr>
+            <td class="text-center text-muted small">{{ loop.index }}</td>
+            <td class="small">{{ item }}</td>
+            <td class="text-center">
+              <div class="form-check d-flex justify-content-center">
+                <input class="form-check-input" type="checkbox"
+                       name="item_{{ i }}_ok" value="1" id="item_{{ i }}"
+                       style="width:22px; height:22px;">
+              </div>
+            </td>
+            <td>
+              <input type="text" class="form-control form-control-sm"
+                     name="item_{{ i }}_comentario" placeholder="Opcional...">
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">Observaciones generales</div>
+    <div class="card-body">
+      <textarea name="observaciones" class="form-control" rows="3"
+                placeholder="Notas adicionales, acciones correctivas, etc."></textarea>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header fw-semibold">
+      <i class="bi bi-camera me-2"></i>Fotos de evidencia <span class="text-muted fw-normal">(opcional)</span>
+    </div>
+    <div class="card-body">
+      <input type="file" name="fotos" id="inputFotos" class="form-control"
+             accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+             multiple capture="environment">
+      <div class="form-text">
+        Puedes seleccionar varias o tomar la foto con la cámara. Se comprimen automáticamente
+        sin perder calidad.
+      </div>
+      <div id="previewFotos" class="d-flex flex-wrap gap-2 mt-3"></div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('ctrl_bitacoras.generador_hub') }}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-warning" id="btnGuardar">
+      <i class="bi bi-save me-1"></i>Guardar checklist
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('formGenerador').addEventListener('submit', function () {
+  const btn = document.getElementById('btnGuardar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
+});
+
+// Preview de fotos seleccionadas
+const inputFotos = document.getElementById('inputFotos');
+const previewFotos = document.getElementById('previewFotos');
+if (inputFotos) {
+  inputFotos.addEventListener('change', function () {
+    previewFotos.innerHTML = '';
+    [...this.files].forEach(file => {
+      if (!file.type.startsWith('image/')) return;
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(file);
+      img.onload = () => URL.revokeObjectURL(img.src);
+      img.style.cssText = 'width:90px;height:90px;object-fit:cover;border-radius:6px;border:1px solid #dee2e6;';
+      previewFotos.appendChild(img);
+    });
+    if (this.files.length) {
+      const badge = document.createElement('span');
+      badge.className = 'badge bg-secondary align-self-center';
+      badge.textContent = this.files.length + ' foto' + (this.files.length !== 1 ? 's' : '');
+      previewFotos.appendChild(badge);
+    }
+  });
+}
+</script>
+{% endblock %}

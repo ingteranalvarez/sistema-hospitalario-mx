@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{{ url_for('patients.patient_detail', patient_id=patient.id) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>{{ patient.nombre_completo }}
+  </a>
+  <h2 class="fw-bold mt-2" style="color: var(--brand-gray);">
+    <i class="bi bi-clipboard2-pulse me-2" style="color: var(--brand-blue);"></i>{{ title }}
+  </h2>
+</div>
+
+<form method="POST">
+  {{ form.hidden_tag() }}
+
+  <!-- Datos generales -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-info-circle me-2"></i>Datos generales</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.tipo.label.text }} <span class="text-danger">*</span></label>
+          {{ form.tipo(class="form-select form-select-lg") }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.fecha.label.text }} <span class="text-danger">*</span></label>
+          {{ form.fecha(class="form-control form-control-lg" + (" is-invalid" if form.fecha.errors else "")) }}
+          {% for e in form.fecha.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">{{ form.medico_id.label.text }}</label>
+          {{ form.medico_id(class="form-select form-select-lg") }}
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">{{ form.motivo_consulta.label.text }}</label>
+          {{ form.motivo_consulta(class="form-control", rows=2,
+                                  placeholder="Describa el motivo principal de la consulta...") }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Signos vitales -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-heart-pulse me-2"></i>Signos vitales</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">T.A. sistólica</label>
+          <div class="input-group">
+            {{ form.ta_sistolica(class="form-control" + (" is-invalid" if form.ta_sistolica.errors else ""),
+                                 placeholder="120") }}
+            <span class="input-group-text">mmHg</span>
+          </div>
+          {% for e in form.ta_sistolica.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">T.A. diastólica</label>
+          <div class="input-group">
+            {{ form.ta_diastolica(class="form-control" + (" is-invalid" if form.ta_diastolica.errors else ""),
+                                  placeholder="80") }}
+            <span class="input-group-text">mmHg</span>
+          </div>
+          {% for e in form.ta_diastolica.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Temperatura</label>
+          <div class="input-group">
+            {{ form.temperatura(class="form-control" + (" is-invalid" if form.temperatura.errors else ""),
+                                placeholder="36.5") }}
+            <span class="input-group-text">°C</span>
+          </div>
+          {% for e in form.temperatura.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Frec. cardíaca</label>
+          <div class="input-group">
+            {{ form.frecuencia_cardiaca(class="form-control" + (" is-invalid" if form.frecuencia_cardiaca.errors else ""),
+                                        placeholder="72") }}
+            <span class="input-group-text">lpm</span>
+          </div>
+          {% for e in form.frecuencia_cardiaca.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Frec. respiratoria</label>
+          <div class="input-group">
+            {{ form.frecuencia_respiratoria(class="form-control" + (" is-invalid" if form.frecuencia_respiratoria.errors else ""),
+                                            placeholder="16") }}
+            <span class="input-group-text">rpm</span>
+          </div>
+          {% for e in form.frecuencia_respiratoria.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Sat. O₂</label>
+          <div class="input-group">
+            {{ form.saturacion_o2(class="form-control" + (" is-invalid" if form.saturacion_o2.errors else ""),
+                                  placeholder="98") }}
+            <span class="input-group-text">%</span>
+          </div>
+          {% for e in form.saturacion_o2.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Peso</label>
+          <div class="input-group">
+            {{ form.peso(class="form-control" + (" is-invalid" if form.peso.errors else ""),
+                         placeholder="70.0") }}
+            <span class="input-group-text">kg</span>
+          </div>
+          {% for e in form.peso.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Talla</label>
+          <div class="input-group">
+            {{ form.talla(class="form-control" + (" is-invalid" if form.talla.errors else ""),
+                          placeholder="170") }}
+            <span class="input-group-text">cm</span>
+          </div>
+          {% for e in form.talla.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notas clínicas -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-journal-text me-2"></i>Notas clínicas</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.exploracion_fisica.label.text }}</label>
+          {{ form.exploracion_fisica(class="form-control", rows=4,
+                                     placeholder="Hallazgos de la exploración física...") }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.diagnostico.label.text }}</label>
+          {{ form.diagnostico(class="form-control", rows=4,
+                              placeholder="Diagnóstico(s)...") }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.plan_tratamiento.label.text }}</label>
+          {{ form.plan_tratamiento(class="form-control", rows=4,
+                                   placeholder="Plan de tratamiento, medicamentos, indicaciones...") }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.notas.label.text }}</label>
+          {{ form.notas(class="form-control", rows=4, placeholder="Observaciones adicionales...") }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-3 justify-content-end">
+    <a href="{{ url_for('patients.patient_detail', patient_id=patient.id) }}"
+       class="btn btn-outline-secondary btn-lg">Cancelar</a>
+    <button type="submit" class="btn btn-brand btn-lg px-5">
+      <i class="bi bi-check-lg me-2"></i>
+      {% if encounter is defined %}Guardar cambios{% else %}Registrar encuentro{% endif %}
+    </button>
+  </div>
+
+</form>
+{% endblock %}

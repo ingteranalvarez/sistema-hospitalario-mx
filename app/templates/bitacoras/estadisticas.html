@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% block title %}Estadísticas de Bitácoras{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-bar-chart-line me-2" style="color: var(--brand-blue);"></i>Estadísticas de Bitácoras
+    </h2>
+    <small class="text-muted">Cumplimiento y tiempos de llenado del personal</small>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <a href="{{ url_for('bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Bitácoras
+    </a>
+    <form method="GET" class="d-flex gap-2 align-items-center mb-0">
+      <select name="anio" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+        {% set seen_years = namespace(v=[]) %}
+        {% for a, m, mn in meses_disponibles %}
+          {% if a not in seen_years.v %}
+            {% set seen_years.v = seen_years.v + [a] %}
+            <option value="{{ a }}" {% if a == anio %}selected{% endif %}>{{ a }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+      <select name="mes" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+        {% for a, m, mn in meses_disponibles %}
+        <option value="{{ m }}" {% if m == mes and a == anio %}selected{% endif %}>{{ mn }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+</div>
+
+{% if corte.month == mes and corte.year == anio and corte.day < 28 %}
+<div class="alert alert-info py-2 small mb-3">
+  <i class="bi bi-info-circle me-1"></i>
+  Mes en curso — los esperados se calculan hasta hoy ({{ corte.strftime('%d/%m/%Y') }}), no al final del mes.
+</div>
+{% endif %}
+
+{# ── Resumen rápido ───────────────────────────────────────────────────────── #}
+{% set total_registros = stats_bit | sum(attribute='total') %}
+{% set avg_global_vals = stats_user | selectattr('avg_seg') | map(attribute='avg_seg') | list %}
+{% set usuarios_activos = stats_user | map(attribute='usuario') | unique | list | length %}
+{% set emp_con_pct = resumen_empleados | selectattr('pct_avg') | list %}
+{% set pct_global = (emp_con_pct | sum(attribute='pct_avg') / emp_con_pct|length) | round(0) | int if emp_con_pct else none %}
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-3">
+    <div class="card text-center py-3">
+      <div style="font-size:1.8rem; font-weight:700; color:var(--brand-blue);">{{ total_registros }}</div>
+      <div class="text-muted small">Registros en {{ mes_nombre }} {{ anio }}</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center py-3">
+      {% if pct_global is not none %}
+        {% set col = '#28a745' if pct_global >= 90 else ('#f0ad4e' if pct_global >= 70 else '#dc3545') %}
+        <div style="font-size:1.8rem; font-weight:700; color:{{ col }};">{{ pct_global }}%</div>
+      {% else %}
+        <div style="font-size:1.8rem; font-weight:700; color:#aaa;">—</div>
+      {% endif %}
+      <div class="text-muted small">Cumplimiento promedio</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center py-3">
+      {% if avg_global_vals %}
+        {% set avg_global = (avg_global_vals | sum) / (avg_global_vals | length) %}
+        <div style="font-size:1.8rem; font-weight:700; color:var(--brand-blue);">
+          {% if avg_global >= 60 %}{{ (avg_global / 60) | round(1) }} min{% else %}{{ avg_global | round(0) | int }} s{% endif %}
+        </div>
+      {% else %}
+        <div style="font-size:1.8rem; font-weight:700; color:#aaa;">—</div>
+      {% endif %}
+      <div class="text-muted small">Tiempo promedio llenado</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center py-3">
+      <div style="font-size:1.8rem; font-weight:700; color:var(--brand-blue);">{{ usuarios_activos }}</div>
+      <div class="text-muted small">Usuarios activos</div>
+    </div>
+  </div>
+</div>
+
+{# ── Cumplimiento por empleado — resumen ─────────────────────────────────── #}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">
+    <i class="bi bi-person-check me-2"></i>Cumplimiento por empleado — {{ mes_nombre }} {{ anio }}
+    <span class="text-muted fw-normal small ms-2">registros realizados vs esperados según asignación</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Empleado</th>
+          <th class="text-center">Realizados</th>
+          <th class="text-center">Esperados</th>
+          <th style="width:200px;">Cumplimiento</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in resumen_empleados | sort(attribute='pct_avg', reverse=True) %}
+        <tr>
+          <td class="fw-semibold">{{ r.usuario }}</td>
+          <td class="text-center">{{ r.reales }}</td>
+          <td class="text-center text-muted">{{ r.esperados }}</td>
+          <td>
+            {% if r.pct_avg is not none %}
+              {% set col = 'success' if r.pct_avg >= 90 else ('warning' if r.pct_avg >= 70 else 'danger') %}
+              <div class="d-flex align-items-center gap-2">
+                <div class="progress flex-grow-1" style="height:10px;">
+                  <div class="progress-bar bg-{{ col }}" style="width:{{ r.pct_avg }}%;"></div>
+                </div>
+                <span class="small fw-bold text-{{ col }}" style="min-width:36px;">{{ r.pct_avg }}%</span>
+              </div>
+            {% else %}
+              <span class="text-muted small">Sin datos</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center text-muted py-4">Sin asignaciones activas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ── Detalle cumplimiento por empleado × bitácora ────────────────────────── #}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">
+    <i class="bi bi-table me-2"></i>Detalle por empleado y bitácora
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Empleado</th>
+          <th>Bitácora</th>
+          <th class="text-center">Real</th>
+          <th class="text-center">Esperado</th>
+          <th style="width:160px;">%</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set ns = namespace(prev='') %}
+        {% for r in cumplimiento | sort(attribute='usuario') %}
+        <tr {% if r.usuario != ns.prev %}style="border-top:2px solid #dee2e6;"{% endif %}>
+          <td class="fw-semibold text-nowrap">
+            {% if r.usuario != ns.prev %}{{ r.usuario }}{% endif %}
+            {% set ns.prev = r.usuario %}
+          </td>
+          <td>
+            {{ r.bitacora }}
+            <span class="text-muted ms-1">{{ r.clave }}</span>
+          </td>
+          <td class="text-center">{{ r.reales }}</td>
+          <td class="text-center text-muted">{{ r.esperados }}</td>
+          <td>
+            {% if r.pct is not none %}
+              {% set col = 'success' if r.pct >= 90 else ('warning' if r.pct >= 70 else 'danger') %}
+              <div class="d-flex align-items-center gap-2">
+                <div class="progress flex-grow-1" style="height:8px;">
+                  <div class="progress-bar bg-{{ col }}" style="width:{{ r.pct }}%;"></div>
+                </div>
+                <span class="fw-bold text-{{ col }}" style="min-width:34px;">{{ r.pct }}%</span>
+              </div>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Sin asignaciones.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer text-muted small">
+    <span class="badge bg-success me-1">&nbsp;</span>≥ 90%
+    <span class="badge bg-warning ms-2 me-1">&nbsp;</span>70–89%
+    <span class="badge bg-danger ms-2 me-1">&nbsp;</span>&lt; 70%
+    &nbsp;·&nbsp; Esperados = días del período con asignación activa (hasta hoy si mes en curso)
+  </div>
+</div>
+
+{# ── Tabla por bitácora — tiempos ─────────────────────────────────────────── #}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">
+    <i class="bi bi-journal-text me-2"></i>Tiempos de llenado por bitácora — {{ mes_nombre }} {{ anio }}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Bitácora</th>
+          <th>Clave</th>
+          <th class="text-center">Registros</th>
+          <th class="text-center">Promedio</th>
+          <th class="text-center">Mínimo</th>
+          <th class="text-center">Máximo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in stats_bit %}
+        <tr>
+          <td class="fw-semibold">{{ r.nombre }}</td>
+          <td><span class="badge bg-secondary fw-normal">{{ r.clave }}</span></td>
+          <td class="text-center">
+            {% if r.total > 0 %}<span class="badge bg-primary rounded-pill">{{ r.total }}</span>
+            {% else %}<span class="text-muted">0</span>{% endif %}
+          </td>
+          <td class="text-center">{{ _fmt_seg(r.avg_seg) }}</td>
+          <td class="text-center text-success">{{ _fmt_seg(r.min_seg) }}</td>
+          <td class="text-center text-danger">{{ _fmt_seg(r.max_seg) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ── Tabla por usuario × bitácora — tiempos ──────────────────────────────── #}
+<div class="card">
+  <div class="card-header fw-semibold">
+    <i class="bi bi-people me-2"></i>Tiempos de llenado por usuario — {{ mes_nombre }} {{ anio }}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Usuario</th>
+          <th>Bitácora</th>
+          <th class="text-center">Registros</th>
+          <th class="text-center">Promedio</th>
+          <th class="text-center">Mínimo</th>
+          <th class="text-center">Máximo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set ns2 = namespace(prev='') %}
+        {% for r in stats_user %}
+        <tr {% if r.usuario != ns2.prev %}style="border-top:2px solid #dee2e6;"{% endif %}>
+          <td class="fw-semibold text-nowrap">
+            {% if r.usuario != ns2.prev %}{{ r.usuario }}{% endif %}
+            {% set ns2.prev = r.usuario %}
+          </td>
+          <td>{{ r.bitacora }} <span class="text-muted small ms-1">{{ r.clave }}</span></td>
+          <td class="text-center"><span class="badge bg-primary rounded-pill">{{ r.total }}</span></td>
+          <td class="text-center">{{ _fmt_seg(r.avg_seg) }}</td>
+          <td class="text-center text-success">{{ _fmt_seg(r.min_seg) }}</td>
+          <td class="text-center text-danger">{{ _fmt_seg(r.max_seg) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Sin registros en este período.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if stats_user and stats_user | selectattr('avg_seg') | list | length == 0 %}
+  <div class="card-footer text-muted small">
+    <i class="bi bi-info-circle me-1"></i>
+    Los tiempos se registran a partir del {{ corte.strftime('%d/%m/%Y') }} — registros anteriores no tienen duración.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

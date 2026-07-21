@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}{{ registro.habitacion }} {{ registro.turno }} — {{ registro.fecha.strftime('%d/%m/%Y') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .val-ok    { color: #198754; font-weight: 700; }
+  .val-falta { color: #dc3545; font-weight: 700; }
+  .val-na    { color: #6c757d; }
+  .grupo-header th { background: #e9ecef; font-size: 0.78rem; text-transform: uppercase;
+                     letter-spacing: 0.06em; color: var(--brand-gray); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-door-open me-2" style="color: var(--brand-blue);"></i>{{ bitacora.nombre }}
+    </h2>
+    <small class="text-muted">
+      {{ registro.habitacion | replace('_', ' ') }} ·
+      {{ registro.turno }} ·
+      {{ registro.fecha.strftime('%d/%m/%Y') }}
+    </small>
+  </div>
+  {% if back == 'supervision' %}
+  <a href="{{ url_for('bitacoras.supervision') }}{% if back_qs %}?{{ back_qs }}{% endif %}"
+     class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Volver a Supervisión
+  </a>
+  {% else %}
+  <a href="{{ url_for('bitacoras.detalle_hab', bitacora_id=bitacora.id) }}"
+     class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Volver
+  </a>
+  {% endif %}
+</div>
+
+<!-- Encabezado / firma -->
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="row g-4">
+      <div class="col-md-4">
+        <small class="text-muted d-block">Habitación</small>
+        <strong>{{ registro.habitacion | replace('_', ' ') }}</strong>
+      </div>
+      <div class="col-md-2">
+        <small class="text-muted d-block">Turno</small>
+        <span class="badge
+          {% if registro.turno == 'T/M' %}bg-warning text-dark
+          {% elif registro.turno == 'T/V' %}bg-info text-dark
+          {% else %}bg-dark
+          {% endif %} fs-6">{{ registro.turno }}</span>
+      </div>
+      <div class="col-md-3">
+        <small class="text-muted d-block">Responsable</small>
+        <strong>{{ registro.nombre_responsable or registro.user.nombre_completo }}</strong>
+        {% if registro.firmado_at %}
+          <span class="badge bg-success ms-2 small">
+            <i class="bi bi-check-lg me-1"></i>Firmado {{ registro.firmado_at | local_dt }}
+          </span>
+        {% endif %}
+      </div>
+      {% if registro.supervisa %}
+      <div class="col-md-3">
+        <small class="text-muted d-block">Supervisa</small>
+        <strong>{{ registro.supervisa }}</strong>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Ítems por categoría -->
+{% for grupo, entradas in items_por_grupo.items() %}
+<div class="card mb-3">
+  <div class="card-header py-2">
+    <i class="bi bi-check2-square me-2"></i>{{ grupo }}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-bordered mb-0 align-middle">
+      <thead>
+        <tr class="grupo-header">
+          <th>Artículo</th>
+          <th style="width: 100px;" class="text-center">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in entradas %}
+        <tr>
+          <td>{{ e.item.nombre }}</td>
+          <td class="text-center">
+            {% if e.valor == 'ok' %}
+              <span class="val-ok"><i class="bi bi-check-circle-fill me-1"></i>OK</span>
+            {% elif e.valor == 'falta' %}
+              <span class="val-falta"><i class="bi bi-x-circle-fill me-1"></i>Falta</span>
+            {% elif e.valor == 'na' %}
+              <span class="val-na">N/A</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
+{% if registro.otros_observacion %}
+<div class="card mb-3">
+  <div class="card-header py-2">
+    <i class="bi bi-pencil me-2"></i>Otros / Observaciones
+  </div>
+  <div class="card-body">
+    <p class="mb-0">{{ registro.otros_observacion }}</p>
+  </div>
+</div>
+{% endif %}
+
+{% if puede_supervisar %}
+<div class="card border-warning mb-3">
+  <div class="card-body d-flex justify-content-between align-items-center">
+    <div>
+      <strong>Este registro está pendiente de supervisión.</strong>
+      <p class="mb-0 text-muted small">Firma con tu PIN para validarlo como supervisor.</p>
+    </div>
+    <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalPinSupHab">
+      <i class="bi bi-shield-check me-2"></i>Supervisar
+    </button>
+  </div>
+</div>
+
+<form method="POST" action="{{ url_for('bitacoras.supervisar_hab_registro', reg_id=registro.id) }}"
+      id="form-supervisar-hab">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="pin" id="pin-hab-hidden">
+  {% if back == 'supervision' %}
+  <input type="hidden" name="from_supervision" value="1">
+  <input type="hidden" name="qs" value="{{ back_qs }}">
+  {% endif %}
+</form>
+
+<div class="modal fade" id="modalPinSupHab" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title"><i class="bi bi-shield-lock me-2"></i>PIN de supervisión</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Ingresa tu PIN de firma</label>
+        <input type="password" id="pin-hab-input" class="form-control form-control-lg text-center"
+               maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="••••" autocomplete="off">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-warning" id="btn-confirmar-hab">Confirmar supervisión</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if puede_supervisar %}
+<script>
+document.getElementById('btn-confirmar-hab').addEventListener('click', function () {
+  const pin = document.getElementById('pin-hab-input').value.trim();
+  if (!pin) return;
+  document.getElementById('pin-hab-hidden').value = pin;
+  document.getElementById('form-supervisar-hab').submit();
+});
+document.getElementById('pin-hab-input').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') document.getElementById('btn-confirmar-hab').click();
+});
+document.getElementById('modalPinSupHab').addEventListener('shown.bs.modal', function () {
+  document.getElementById('pin-hab-input').focus();
+});
+</script>
+{% endif %}
+{% endblock %}

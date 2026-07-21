@@ -1,0 +1,280 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Nota Pre-Anestésica{% endblock %}
+{% block doc_tipo %}Nota Pre-Anestésica{% endblock %}
+{% block doc_name_footer %}Nota Pre-Anestésica{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+    <td><b>Expediente:</b> {{ expediente.numero }}</td>
+  </tr>
+  <tr>
+    <td><b>Anestesiólogo:</b> {{ nota.nombre_medico or '—' }}</td>
+    <td><b>Edad:</b> {{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+    <td><b>Sexo:</b> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+  </tr>
+  <tr>
+    <td><b>Diagnóstico:</b> {{ internamiento.diagnostico_ingreso or '—' }}</td>
+    <td><b>Alergias:</b> {{ nota.alergias or 'Niega' }}</td>
+    <td><b>Tipo de sangre:</b> {{ patient.tipo_sangre or '—' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block extra_styles %}
+.si-no-table { width:100%; border-collapse:collapse; font-size:8.5pt; margin-bottom:4pt; }
+.si-no-table td { border:1px solid #ccc; padding:2.5pt 5pt; vertical-align:middle; }
+.si-no-table .col-lbl { width:35%; font-weight:600; background:#f4f7fb; }
+.si-no-table .col-resp { width:10%; text-align:center; }
+.si-no-table .col-cual { width:45%; }
+.badge-si { color:#1a3a6b; font-weight:bold; }
+.badge-no { color:#888; }
+{% endblock %}
+
+{% block content %}
+
+{# ── Macros ── #}
+{% macro si_no(val) %}{{ 'SÍ' if val == 'si' else ('NO' if val == 'no' else '—') }}{% endmacro %}
+
+{# ── ANP ── #}
+<div class="seccion">
+  <h4>Antecedentes No Patológicos</h4>
+  <table class="si-no-table">
+    <tr>
+      <td class="col-lbl">Tabaquismo</td><td class="col-resp">{{ si_no(nota.anp_tabaquismo) }}</td>
+      <td class="col-lbl">Alcoholismo</td><td class="col-resp">{{ si_no(nota.anp_alcoholismo) }}</td>
+    </tr>
+    <tr>
+      <td class="col-lbl">Farmacodependencia</td><td class="col-resp">{{ si_no(nota.anp_farmacodependencia) }}</td>
+      <td class="col-lbl">Transfusiones previas</td><td class="col-resp">{{ si_no(nota.anp_transfusiones) }}</td>
+    </tr>
+  </table>
+</div>
+
+{# ── APP ── #}
+<div class="seccion">
+  <h4>Antecedentes Personales Patológicos</h4>
+  <table class="si-no-table">
+    <colgroup>
+      <col style="width:16%">
+      <col style="width:6%">
+      <col style="width:28%">
+      <col style="width:16%">
+      <col style="width:6%">
+      <col style="width:28%">
+    </colgroup>
+    <tr>
+      <th style="background:#eaf0fb;">Padecimiento</th>
+      <th style="background:#eaf0fb; text-align:center;">S/N</th>
+      <th style="background:#eaf0fb;">¿Cuál / Detalle?</th>
+      <th style="background:#eaf0fb;">Padecimiento</th>
+      <th style="background:#eaf0fb; text-align:center;">S/N</th>
+      <th style="background:#eaf0fb;">¿Cuál / Detalle?</th>
+    </tr>
+    {% for campo, cual, label in [
+      ('app_cardiopatia','app_cardiopatia_cual','Cardiopatía'),
+      ('app_diabetes','app_diabetes_cual','Diabetes'),
+      ('app_hepatopatia','app_hepatopatia_cual','Hepatopatías'),
+      ('app_has','app_has_cual','HAS'),
+      ('app_convulsiones','app_convulsiones_cual','Convulsiones'),
+      ('app_asma','app_asma_cual','Asma'),
+      ('app_paralisis','app_paralisis_cual','Parálisis')
+    ] %}
+    {% if loop.index is odd %}
+    <tr>
+      <td style="font-weight:600; background:#f4f7fb;">{{ label }}</td>
+      <td style="text-align:center;">{{ si_no(nota[campo]) }}</td>
+      <td>{{ nota[cual] or '—' }}</td>
+    {% else %}
+      <td style="font-weight:600; background:#f4f7fb;">{{ label }}</td>
+      <td style="text-align:center;">{{ si_no(nota[campo]) }}</td>
+      <td>{{ nota[cual] or '—' }}</td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+    {# close last row if odd number of items — 7 items = odd, need 3 empty closing cells #}
+    {% if 7 is odd %}
+      <td></td><td></td><td></td></tr>
+    {% endif %}
+  </table>
+</div>
+
+{# ── Otros antecedentes ── #}
+<div class="seccion">
+  <h4>Otros antecedentes</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Medicamentos actuales</td>
+      <td class="val-half" colspan="3" style="white-space:pre-wrap;">{{ nota.medicamentos or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Ayuno</td><td class="val-half">{{ nota.ayuno_horas or '—' }} h</td>
+      <td class="lbl-half">Anestesia previa</td><td class="val-half">{{ nota.antec_anest_previa or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Cirugía previa</td>
+      <td class="val-half">{{ si_no(nota.cirugia_previa) }}{% if nota.cirugia_previa_fecha %} — {{ nota.cirugia_previa_fecha }}{% endif %}</td>
+      <td class="lbl-half">Complicaciones</td>
+      <td class="val-half">{{ nota.cirugia_previa_comp or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Marcapasos</td><td class="val-half">{{ si_no(nota.marcapasos) }}</td>
+      <td class="lbl-half">Lentes de contacto</td><td class="val-half">{{ si_no(nota.lentes_contacto) }}</td>
+    </tr>
+    {% if nota.antec_otros %}
+    <tr><td class="lbl">Otros</td><td colspan="3">{{ nota.antec_otros }}</td></tr>
+    {% endif %}
+  </table>
+</div>
+
+{# ── Revisión por aparatos ── #}
+{% set ap_tiene = nota.ap_cardiovascular or nota.ap_pulmonar or nota.ap_digestivo or nota.ap_neurologico or nota.ap_endocrino or nota.ap_renal_hepatico or nota.ap_otros %}
+{% if ap_tiene %}
+<div class="seccion">
+  <h4>Revisión por aparatos y sistemas</h4>
+  <table class="field-table">
+    {% for campo, det, etiqueta in [
+        ('ap_cardiovascular','ap_cardiovascular_detalle','Cardiovascular'),
+        ('ap_pulmonar','ap_pulmonar_detalle','Pulmonar'),
+        ('ap_digestivo','ap_digestivo_detalle','Digestivo'),
+        ('ap_neurologico','ap_neurologico_detalle','Neurológico'),
+        ('ap_endocrino','ap_endocrino_detalle','Endocrino'),
+        ('ap_renal_hepatico','ap_renal_hepatico_detalle','Renal / Hepático')] %}
+    {% if nota[campo] is not none %}
+    <tr>
+      <td class="lbl-half">{{ etiqueta }}</td>
+      <td class="val-half">{{ 'Sin alteraciones' if not nota[campo] else 'Con alteraciones' }}</td>
+      <td class="lbl-half">Detalle</td>
+      <td class="val-half">{{ nota[det] or '—' }}</td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+    {% if nota.ap_otros %}<tr><td class="lbl">Otros</td><td colspan="3">{{ nota.ap_otros }}</td></tr>{% endif %}
+  </table>
+</div>
+{% endif %}
+
+{# ── Exploración física ── #}
+<div class="seccion">
+  <h4>Exploración Física</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">T.A.</td><td class="val-half">{{ nota.ef_ta or '—' }}</td>
+      <td class="lbl-half">F.C.</td><td class="val-half">{{ nota.ef_fc or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">F.R.</td><td class="val-half">{{ nota.ef_fr or '—' }}</td>
+      <td class="lbl-half">Temperatura</td><td class="val-half">{{ nota.ef_temperatura or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">SpO₂</td><td class="val-half">{{ nota.ef_spo2 or '—' }}</td>
+      <td class="lbl-half">Peso / Talla</td>
+      <td class="val-half">{{ nota.ef_peso or '—' }} / {{ nota.ef_talla or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Conciencia</td><td class="val-half" colspan="3">{{ nota.conciencia or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Cuello</td><td class="val-half">{{ nota.ef_cuello or '—' }}</td>
+      <td class="lbl-half">Tórax</td><td class="val-half">{{ nota.ef_torax_pa or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Abdomen</td><td class="val-half">{{ nota.ef_abdomen or '—' }}</td>
+      <td class="lbl-half">Extremidades</td><td class="val-half">{{ nota.ef_extremidades or '—' }}</td>
+    </tr>
+    {% if nota.ef_comentarios %}
+    <tr><td class="lbl">Comentarios</td><td colspan="3">{{ nota.ef_comentarios }}</td></tr>
+    {% endif %}
+  </table>
+</div>
+
+{# ── Vía aérea ── #}
+<div class="seccion">
+  <h4>Vía Aérea</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Mallampati</td><td class="val-half">{{ nota.mallampati or '—' }}</td>
+      <td class="lbl-half">Apertura bucal</td><td class="val-half">{{ nota.apertura_bucal or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Dist. tiromentoniana</td><td class="val-half">{{ nota.distancia_tm or '—' }}</td>
+      <td class="lbl-half">Mov. cervical</td><td class="val-half">{{ nota.movilidad_cervical or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Prótesis dental</td><td class="val-half">{{ nota.protesis_dental or '—' }}</td>
+      <td class="lbl-half">Comentarios</td><td class="val-half">{{ nota.via_aerea_comentarios or '—' }}</td>
+    </tr>
+  </table>
+</div>
+
+{# ── Riesgos anestésicos ASA ── #}
+{% set asa_desc = {
+  'I':   'Paciente sano que requiere cirugía sin antecedentes o patología agregada.',
+  'II':  'Paciente que cursa con alguna enfermedad sistémica pero compensada.',
+  'III': 'Paciente que cursa con alguna enfermedad sistémica descompensada.',
+  'IV':  'Paciente que cursa con alguna enfermedad sistémica incapacitante.',
+  'V':   'Paciente que se opera o no tiene riesgo inminente de fallecer dentro de las 24 hrs.',
+  'VI':  'Paciente con muerte encefálica, cuyos órganos se extirpan para trasplante.'
+} %}
+<div class="seccion">
+  <h4>Riesgo Anestésico — Clasificación ASA</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Clase ASA</td>
+      <td class="val-half"><strong>{{ nota.riesgo_asa or '—' }}</strong></td>
+      <td class="val-half" colspan="2" style="font-size:8pt; color:#444;">
+        {{ asa_desc.get(nota.riesgo_asa, '') if nota.riesgo_asa else '' }}
+      </td>
+    </tr>
+  </table>
+</div>
+
+{# ── Conclusión ── #}
+<div class="seccion">
+  <h4>Conclusión</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl">Diagnóstico preoperatorio</td>
+      <td colspan="3">{{ nota.dx_preoperatorio or internamiento.diagnostico_ingreso or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Anestesia planeada</td>
+      <td colspan="3">{{ nota.tipo_anestesia or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Medicación preanestésica</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.medicacion_preanestesica or '—' }}</td>
+    </tr>
+    {% if nota.estudios_preoperatorios %}
+    <tr>
+      <td class="lbl">Estudios preoperatorios</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.estudios_preoperatorios }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.plan %}
+    <tr>
+      <td class="lbl">Plan adicional</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.plan }}</td>
+    </tr>
+    {% endif %}
+  </table>
+</div>
+
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:55%;">&nbsp;</div>
+    <div class="firma-cell" style="width:45%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ nota.nombre_medico or '________________________________' }}</div>
+        <div class="firma-label">Nombre, firma y No. de cédula del anestesiólogo</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

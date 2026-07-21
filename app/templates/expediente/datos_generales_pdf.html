@@ -1,0 +1,145 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Ficha de Identificación{% endblock %}
+{% block doc_tipo %}Ficha de Identificación{% endblock %}
+{% block doc_name_footer %}Ficha de Identificación{% endblock %}
+
+{# Omitir la patient-table estándar; toda la info va en el contenido #}
+{% block patient_table %}{% endblock %}
+
+{% block extra_styles %}
+.firma-trazo {
+  display: block;
+  max-height: 38pt;
+  max-width: 100%;
+  margin: 0 auto 3pt;
+}
+{% endblock %}
+
+{% block content %}
+
+{# ── Datos del paciente ─────────────────────────────────────────────────── #}
+<div class="seccion">
+  <h4>Datos del paciente</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl" style="width:28%">Nombre completo</td>
+      <td colspan="3" style="font-weight:bold; font-size:10.5pt;">{{ patient.nombre_completo | upper }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Fecha de nacimiento</td>
+      <td class="val-half">{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td class="lbl-half">Edad</td>
+      <td class="val-half">{{ (patient.edad ~ ' años') if patient.edad else '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Sexo</td>
+      <td class="val-half">{{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+      <td class="lbl-half">Tipo de sangre</td>
+      <td class="val-half">{{ patient.tipo_sangre or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">CURP</td>
+      <td class="val-half" style="font-family: 'Courier New', monospace; font-size: 8pt;">{{ patient.curp or '—' }}</td>
+      <td class="lbl-half">Identificación</td>
+      <td class="val-half">INE / Pasaporte</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Lugar de nacimiento</td>
+      <td class="val-half">{{ patient.estado or '—' }}</td>
+      <td class="lbl-half">Teléfono</td>
+      <td class="val-half">{{ patient.telefono or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Domicilio</td>
+      <td colspan="3">
+        {% if patient.direccion %}
+          {{ patient.direccion }}{% if patient.colonia %}, {{ patient.colonia }}{% endif %}{% if patient.municipio %}, {{ patient.municipio }}{% endif %}{% if patient.codigo_postal %}, C.P. {{ patient.codigo_postal }}{% endif %}
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+  </table>
+</div>
+
+
+{# ── Internamiento ──────────────────────────────────────────────────────── #}
+<div class="seccion">
+  <h4>Internamiento</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Fecha de ingreso</td>
+      <td class="val-half">{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td class="lbl-half">Especialidad</td>
+      <td class="val-half">{{ internamiento.tipo_display }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Médico tratante</td>
+      <td class="val-half">{{ doc_medico or '—' }}</td>
+      <td class="lbl-half">Habitación</td>
+      <td class="val-half">{{ internamiento.habitacion or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Motivo de ingreso</td>
+      <td class="val-half">{{ internamiento.motivo_ingreso or '—' }}</td>
+      <td class="lbl-half">&nbsp;</td>
+      <td class="val-half">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl">Diagnóstico de ingreso</td>
+      <td colspan="3">{{ internamiento.diagnostico_ingreso or '—' }}</td>
+    </tr>
+  </table>
+</div>
+
+{# ── Familiar responsable ───────────────────────────────────────────────── #}
+<div class="seccion">
+  <h4>Familiar responsable / Persona cercana</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Nombre</td>
+      <td class="val-half">{{ patient.contacto_emergencia_nombre or '—' }}</td>
+      <td class="lbl-half">Teléfono</td>
+      <td class="val-half">{{ patient.telefono_emergencia or '—' }}</td>
+    </tr>
+  </table>
+</div>
+
+{# ── Datos fiscales ─────────────────────────────────────────────────────── #}
+<div class="seccion">
+  <h4>Datos fiscales (en caso de requerir factura)</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Razón social / Nombre fiscal</td>
+      <td class="val-half">&nbsp;</td>
+      <td class="lbl-half">RFC</td>
+      <td class="val-half">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Correo electrónico fiscal</td>
+      <td class="val-half">{{ patient.email or '' }}</td>
+      <td class="lbl-half">&nbsp;</td>
+      <td class="val-half">&nbsp;</td>
+    </tr>
+  </table>
+</div>
+
+{% endblock %}
+
+{# ── Firma del paciente (con trazo digital si existe) ───────────────────── #}
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:25%;">&nbsp;</div>
+    <div class="firma-cell" style="width:50%; text-align:center;">
+      {% if firma_paciente and firma_paciente.firma_imagen %}
+      <img src="{{ firma_paciente.firma_imagen }}" class="firma-trazo" alt="Firma digital">
+      {% endif %}
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ patient.nombre_completo | upper }}</div>
+        <div class="firma-label">Nombre y firma del paciente o representante legal</div>
+      </div>
+    </div>
+    <div class="firma-cell" style="width:25%;">&nbsp;</div>
+  </div>
+</div>
+{% endblock %}

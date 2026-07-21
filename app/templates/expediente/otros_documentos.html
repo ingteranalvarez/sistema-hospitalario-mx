@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Otros documentos — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Expediente
+    </a>
+    <h3 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-paperclip me-2" style="color: var(--brand-blue);"></i>
+      Otros documentos
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">
+      {{ patient.nombre_completo }}
+      — Estudios preoperatorios, laboratorios, imágenes y otros archivos
+    </span>
+  </div>
+</div>
+
+{# ── Formulario de carga ── #}
+{% if puede_editar %}
+<div class="card mb-4">
+  <div class="card-header fw-semibold"><i class="bi bi-upload me-2"></i>Subir documento</div>
+  <div class="card-body">
+    <form method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Nombre del documento</label>
+          <input type="text" name="nombre" class="form-control" required
+                 placeholder="Ej: Biometría hemática, Rx tórax, ECG...">
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Archivo</label>
+          <input type="file" name="archivo" class="form-control" required
+                 accept=".jpg,.jpeg,.png,.webp,.pdf">
+          <div class="form-text">JPG, PNG, WEBP o PDF</div>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-brand w-100">
+            <i class="bi bi-upload me-1"></i>Subir
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{# ── Lista de documentos ── #}
+{% if docs %}
+<div class="row g-3">
+  {% for doc in docs %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100">
+      {% if doc.es_imagen %}
+      <a href="{{ url_for('expediente.otro_doc_ver', expediente_id=expediente.id, doc_id=doc.id) }}"
+         target="_blank">
+        <img src="{{ url_for('expediente.otro_doc_ver', expediente_id=expediente.id, doc_id=doc.id) }}"
+             class="card-img-top" style="max-height:160px; object-fit:contain; background:#f8f9fa; padding:8px;"
+             alt="{{ doc.nombre }}">
+      </a>
+      {% else %}
+      <div class="d-flex align-items-center justify-content-center bg-light"
+           style="height:100px;">
+        <i class="bi bi-file-earmark-pdf fs-1 text-danger"></i>
+      </div>
+      {% endif %}
+      <div class="card-body py-2 px-3">
+        <p class="fw-semibold mb-1 small">{{ doc.nombre }}</p>
+        <p class="text-muted mb-0" style="font-size:0.75rem;">
+          {{ doc.original_filename or doc.filename }}<br>
+          {{ doc.created_at | local_dt('%d/%m/%Y %H:%M') }}
+        </p>
+      </div>
+      <div class="card-footer d-flex gap-2 py-2">
+        <a href="{{ url_for('expediente.otro_doc_ver', expediente_id=expediente.id, doc_id=doc.id) }}"
+           target="_blank" class="btn btn-sm btn-outline-primary flex-fill">
+          <i class="bi bi-eye me-1"></i>Ver
+        </a>
+        {% if puede_editar %}
+        <form method="POST"
+              action="{{ url_for('expediente.otro_doc_eliminar', expediente_id=expediente.id, doc_id=doc.id) }}"
+              onsubmit="return confirm('¿Eliminar este documento?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="text-center py-5 text-muted">
+  <i class="bi bi-paperclip fs-1 d-block mb-2"></i>
+  No hay documentos cargados aún.
+</div>
+{% endif %}
+
+{% endblock %}

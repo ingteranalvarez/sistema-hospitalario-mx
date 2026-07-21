@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "firma/_firma_badge.html" import firma_badge, firma_modal %}
+{% block title %}Nota de Ingreso — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Expediente
+    </a>
+    <h3 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-door-open me-2" style="color: var(--brand-blue);"></i>
+      Nota de ingreso
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    {% if nota and nota.contenido %}
+    <a href="{{ url_for('expediente.nota_ingreso_pdf', expediente_id=expediente.id) }}"
+       target="_blank" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+    </a>
+    {% endif %}
+    <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+  </div>
+</div>
+
+{# Firma badge #}
+{% if nota %}
+  {{ firma_badge(nota, 'nota_ingreso') }}
+{% endif %}
+
+{# Formulario #}
+<form method="POST" id="formNota">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-info-circle me-2"></i>Datos de la nota</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="fecha_hora" class="form-control"
+                 value="{{ fecha_default }}">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">Médico</label>
+          <input type="text" name="nombre_medico" class="form-control"
+                 value="{{ (nota.nombre_medico if nota and nota.nombre_medico) or nombre_medico_default }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-pencil me-2"></i>Nota de ingreso</div>
+    <div class="card-body">
+      <p class="small text-muted mb-2">
+        Incluya: motivo de ingreso, antecedentes relevantes, exploración física,
+        signos vitales, diagnóstico y plan.
+      </p>
+      <textarea name="contenido" class="form-control font-monospace" rows="20"
+                placeholder="Fecha y hora: {{ fecha_default }}&#10;&#10;Motivo de ingreso: &#10;&#10;Padecimiento actual: &#10;&#10;Exploración física:&#10;  T.A.: ___  F.C.: ___  F.R.: ___  Temp.: ___  Peso: ___  Talla: ___&#10;  &#10;&#10;Diagnósticos:&#10;&#10;Plan:&#10;">{{ (nota.contenido if nota and nota.contenido) or '' }}</textarea>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-3 mb-4 no-print">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary">Cancelar</a>
+    {% if not (nota and nota.firmado) and puede_editar %}
+    <button type="submit" class="btn btn-brand px-5">
+      <i class="bi bi-floppy me-2"></i>Guardar nota de ingreso
+    </button>
+    {% elif not puede_editar %}
+    <span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura</span>
+    {% endif %}
+  </div>
+</form>
+
+{% if nota and nota.firmado %}
+<script>
+  document.querySelectorAll('#formNota input, #formNota textarea, #formNota select')
+    .forEach(el => el.setAttribute('disabled', true));
+</script>
+{% endif %}
+
+{{ firma_modal() }}
+
+{# Documento imprimible #}
+{% if nota and nota.contenido %}
+<div class="print-area">
+
+  <div class="text-center mb-4 pb-3 border-bottom">
+    <h5 class="fw-bold mb-0 text-uppercase">{{ hms_org_name }}</h5>
+    <p class="small mb-0">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <h6 class="fw-bold text-uppercase mt-2 mb-0">Nota de Ingreso</h6>
+    <p class="font-monospace small text-muted mt-1 mb-0">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+
+  <div class="row g-2 mb-3 small">
+    <div class="col-8"><strong>Paciente:</strong> {{ patient.nombre_completo | upper }}</div>
+    <div class="col-4"><strong>Fecha:</strong> {{ nota.fecha_hora.strftime('%d/%m/%Y %H:%M') if nota.fecha_hora else '—' }}</div>
+    <div class="col-4"><strong>Edad:</strong> {{ patient.edad ~ ' años' if patient.edad else '—' }}</div>
+    <div class="col-4"><strong>Sexo:</strong> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</div>
+    <div class="col-4"><strong>Tipo sangre:</strong> {{ patient.tipo_sangre or '—' }}</div>
+  </div>
+
+  <div class="doc-text"><p class="pre">{{ nota.contenido }}</p></div>
+
+  <div class="row mt-4 gx-4">
+    <div class="col-5 offset-7 text-center">
+      <div class="border-top pt-2 mt-4">
+        <p class="mb-0 small fw-semibold">{{ (nota.nombre_medico if nota.nombre_medico) or nombre_medico_default }}</p>
+        <p class="mb-0 small text-muted">Nombre, firma y sello del médico</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.doc-text p, .doc-text li { text-align: justify; line-height: 1.65; margin-bottom: 0.5rem; }
+.doc-text .pre { white-space: pre-wrap; line-height: 1.6; }
+.doc-section-title { font-weight: 700; text-transform: uppercase; font-size: 9pt; margin-bottom: 0.2rem; }
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { padding: 0; margin: 0; }
+  body { font-size: 9pt; }
+  .doc-text .pre { line-height: 1.35; }
+  .print-area .mb-4 { margin-bottom: 0.4rem !important; }
+  .print-area .pb-3 { padding-bottom: 0.2rem !important; }
+  .print-area .mb-3 { margin-bottom: 0.3rem !important; }
+  .print-area .mt-4 { margin-top: 0.7rem !important; }
+  @page { margin: 1.2cm; size: letter; }
+}
+</style>
+{% endblock %}

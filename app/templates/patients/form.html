@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{{ url_for('patients.list_patients') }}" class="text-muted text-decoration-none small">
+    <i class="bi bi-arrow-left me-1"></i>Pacientes
+  </a>
+  <h2 class="fw-bold mt-1" style="color: var(--brand-gray);">
+    <i class="bi bi-person-plus me-2" style="color: var(--brand-blue);"></i>{{ title }}
+  </h2>
+</div>
+
+<form method="POST">
+  {{ form.hidden_tag() }}
+
+  {# ── SECCIÓN 1: DATOS DEL PACIENTE ── #}
+  <div class="card mb-4">
+    <div class="card-header fw-semibold">
+      <i class="bi bi-person-vcard me-2"></i>Datos del paciente
+    </div>
+    <div class="card-body">
+
+      {# Nombre #}
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.nombre.label.text }} <span class="text-danger">*</span></label>
+          {{ form.nombre(class="form-control form-control-lg" + (" is-invalid" if form.nombre.errors else ""),
+                         placeholder="Ej. María Guadalupe") }}
+          {% for e in form.nombre.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.apellido_paterno.label.text }} <span class="text-danger">*</span></label>
+          {{ form.apellido_paterno(class="form-control form-control-lg" + (" is-invalid" if form.apellido_paterno.errors else ""),
+                                   placeholder="Ej. González") }}
+          {% for e in form.apellido_paterno.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.apellido_materno.label.text }}</label>
+          {{ form.apellido_materno(class="form-control form-control-lg", placeholder="Ej. Ramírez") }}
+        </div>
+      </div>
+
+      {# Identificación y datos personales #}
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.curp.label.text }}</label>
+          {{ form.curp(class="form-control form-control-lg font-monospace" + (" is-invalid" if form.curp.errors else ""),
+                       placeholder="GORL850214HJCNZS08", maxlength=18,
+                       style="text-transform: uppercase;") }}
+          {% for e in form.curp.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          <div class="form-text">18 caracteres. Dejar vacío si no se tiene a la mano.</div>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label fw-semibold">{{ form.fecha_nacimiento.label.text }}</label>
+          {{ form.fecha_nacimiento(class="form-control form-control-lg", id="fecha_nacimiento") }}
+          {% if form.fecha_nacimiento.errors %}
+            <div class="text-danger small mt-1">
+              <i class="bi bi-exclamation-circle me-1"></i>{{ form.fecha_nacimiento.errors[0] }}
+            </div>
+          {% endif %}
+        </div>
+        <div class="col-6 col-sm-3 col-md-2">
+          <label class="form-label fw-semibold">{{ form.sexo.label.text }}</label>
+          {{ form.sexo(class="form-select form-select-lg") }}
+        </div>
+        <div class="col-6 col-sm-3 col-md-3">
+          <label class="form-label fw-semibold">{{ form.tipo_sangre.label.text }}</label>
+          {{ form.tipo_sangre(class="form-select form-select-lg") }}
+        </div>
+      </div>
+
+      {# Datos sociodemográficos #}
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.ocupacion.label.text }}</label>
+          {{ form.ocupacion(class="form-control form-control-lg", placeholder="Ej. Comerciante") }}
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.lugar_nacimiento.label.text }}</label>
+          {{ form.lugar_nacimiento(class="form-control form-control-lg", placeholder="Ej. Michoacán") }}
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.estado_civil.label.text }}</label>
+          {{ form.estado_civil(class="form-select form-select-lg") }}
+        </div>
+      </div>
+
+      {# Identificación oficial + Aseguradora + Factura #}
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.identificacion_oficial_numero.label.text }}</label>
+          {{ form.identificacion_oficial_numero(class="form-control form-control-lg",
+                                                placeholder="Número INE / IFE / pasaporte") }}
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.aseguradora.label.text }}</label>
+          {{ form.aseguradora(class="form-select form-select-lg", id="aseguradora") }}
+          <div id="aseguradoraOtroWrap" class="mt-2 d-none">
+            {{ form.aseguradora_otro(class="form-control form-control-lg",
+                                     id="aseguradora_otro",
+                                     placeholder="Nombre de la aseguradora") }}
+          </div>
+        </div>
+        <div class="col-12 col-md-4 d-flex align-items-end">
+          <div class="form-check form-switch fs-5 mb-2">
+            {{ form.no_requiere_factura(class="form-check-input", id="no_requiere_factura") }}
+            <label class="form-check-label fw-semibold" for="no_requiere_factura">
+              {{ form.no_requiere_factura.label.text }}
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {# Contacto #}
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-5 col-md-4">
+          <label class="form-label fw-semibold">{{ form.telefono.label.text }}</label>
+          {{ form.telefono(class="form-control form-control-lg", placeholder="33 1234 5678") }}
+        </div>
+        <div class="col-12 col-sm-7 col-md-5">
+          <label class="form-label fw-semibold">{{ form.email.label.text }}</label>
+          {{ form.email(class="form-control form-control-lg" + (" is-invalid" if form.email.errors else ""),
+                        placeholder="ejemplo@correo.com") }}
+          {% for e in form.email.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+
+      {# Dirección del paciente #}
+      <hr class="my-3">
+      <p class="fw-semibold text-muted small mb-2 text-uppercase">Domicilio del paciente</p>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label fw-semibold">{{ form.direccion.label.text }} <span class="text-danger">*</span></label>
+          {{ form.direccion(class="form-control" + (" is-invalid" if form.direccion.errors else ""),
+                            rows=2, placeholder="Calle y número exterior / interior") }}
+          {% for e in form.direccion.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.colonia.label.text }}</label>
+          {{ form.colonia(class="form-control form-control-lg", placeholder="Colonia") }}
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <label class="form-label fw-semibold">{{ form.municipio.label.text }}</label>
+          {{ form.municipio(class="form-control form-control-lg", placeholder="Guadalajara") }}
+        </div>
+        <div class="col-8 col-sm-6 col-md-3">
+          <label class="form-label fw-semibold">{{ form.estado.label.text }}</label>
+          {{ form.estado(class="form-control form-control-lg") }}
+        </div>
+        <div class="col-4 col-sm-3 col-md-2">
+          <label class="form-label fw-semibold">{{ form.codigo_postal.label.text }}</label>
+          {{ form.codigo_postal(class="form-control form-control-lg" + (" is-invalid" if form.codigo_postal.errors else ""),
+                                placeholder="44100", maxlength=5) }}
+          {% for e in form.codigo_postal.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  {# ── SECCIÓN 2: FAMILIAR RESPONSABLE ── #}
+  <div class="card mb-4">
+    <div class="card-header fw-semibold">
+      <i class="bi bi-people me-2"></i>Familiar responsable / Contacto de emergencia
+    </div>
+    <div class="card-body">
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">{{ form.contacto_emergencia_nombre.label.text }}</label>
+          {{ form.contacto_emergencia_nombre(class="form-control form-control-lg",
+                                             placeholder="Nombre completo") }}
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.contacto_emergencia_parentesco.label.text }}</label>
+          {{ form.contacto_emergencia_parentesco(class="form-control form-control-lg",
+                                                 placeholder="Ej. Esposo/a, Madre, Hijo/a") }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.telefono_emergencia.label.text }}</label>
+          {{ form.telefono_emergencia(class="form-control form-control-lg", placeholder="33 9876 5432") }}
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold">{{ form.identificacion_familiar_numero.label.text }}</label>
+          {{ form.identificacion_familiar_numero(class="form-control form-control-lg",
+                                                 placeholder="Número INE / IFE / pasaporte") }}
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label fw-semibold">{{ form.contacto_emergencia_direccion.label.text }}</label>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="mismaDireccion">
+            <label class="form-check-label" for="mismaDireccion">
+              Vive en la misma dirección que el paciente
+            </label>
+          </div>
+          {{ form.contacto_emergencia_direccion(class="form-control",
+                                                id="contacto_emergencia_direccion", rows=2,
+                                                placeholder="Calle, número, colonia, municipio, estado (si es diferente al del paciente)") }}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Botones -->
+  <div class="d-flex gap-3 justify-content-end">
+    <a href="{{ url_for('patients.list_patients') }}" class="btn btn-outline-secondary btn-lg">
+      Cancelar
+    </a>
+    <button type="submit" class="btn btn-brand btn-lg px-5">
+      <i class="bi bi-check-lg me-2"></i>
+      {% if patient is defined %}Guardar cambios{% else %}Registrar paciente{% endif %}
+    </button>
+  </div>
+
+</form>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/imask"></script>
+<script>
+  document.getElementById('curp') && document.getElementById('curp').addEventListener('input', function() {
+    this.value = this.value.toUpperCase();
+  });
+
+  var ayer = new Date();
+  ayer.setDate(ayer.getDate() - 1);
+  var minFecha = new Date();
+  minFecha.setFullYear(minFecha.getFullYear() - 150);
+  flatpickr('#fecha_nacimiento', {
+    locale: 'es',
+    dateFormat: 'Y-m-d',
+    altInput: true,
+    altFormat: 'd / m / Y',
+    maxDate: ayer,
+    minDate: minFecha,
+    allowInput: true,
+    onReady: function(selectedDates, dateStr, instance) {
+      instance.altInput.placeholder = 'dd / mm / aaaa';
+      IMask(instance.altInput, { mask: '00 / 00 / 0000' });
+      {% if form.fecha_nacimiento.errors %}
+      instance.altInput.classList.add('is-invalid');
+      {% endif %}
+    },
+  });
+
+  // ── Aseguradora: mostrar texto libre cuando se elige "Otro" ──
+  (function() {
+    const sel = document.getElementById('aseguradora');
+    const wrap = document.getElementById('aseguradoraOtroWrap');
+    if (!sel || !wrap) return;
+    const toggle = () => wrap.classList.toggle('d-none', sel.value !== 'Otro');
+    sel.addEventListener('change', toggle);
+    toggle();
+  })();
+
+  // ── Familiar: checkbox "Misma dirección que el paciente" ──
+  (function() {
+    const chk = document.getElementById('mismaDireccion');
+    const target = document.getElementById('contacto_emergencia_direccion');
+    const fuente = ['direccion','colonia','municipio','estado','codigo_postal']
+                     .map(n => document.getElementById(n));
+    if (!chk || !target) return;
+
+    const concat = () => fuente.map(el => (el && el.value || '').trim())
+                               .filter(Boolean).join(', ');
+    const aplicar = () => {
+      if (chk.checked) { target.value = concat(); target.readOnly = true; }
+      else { target.readOnly = false; }
+    };
+    chk.addEventListener('change', aplicar);
+    fuente.forEach(el => el && el.addEventListener('input',
+      () => { if (chk.checked) target.value = concat(); }));
+
+    // Modo edición: si ya coincide con la concatenación, marcar checkbox
+    if (target.value.trim() && target.value.trim() === concat()) {
+      chk.checked = true;
+      target.readOnly = true;
+    }
+  })();
+</script>
+{% endblock %}

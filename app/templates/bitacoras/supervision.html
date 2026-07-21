@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% block title %}Supervisión de Bitácoras — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-clipboard2-check me-2" style="color: var(--brand-blue);"></i>Supervisión de Bitácoras
+  </h2>
+  {% if pendientes_total > 0 %}
+  <span class="badge bg-danger fs-6">{{ pendientes_total }} pendiente{{ 's' if pendientes_total != 1 }}</span>
+  {% else %}
+  <span class="badge bg-success fs-6"><i class="bi bi-check-circle me-1"></i>Todo supervisado</span>
+  {% endif %}
+</div>
+
+{# ── Filtros ──────────────────────────────────────────────────────────────── #}
+<form method="GET" class="card mb-4">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Área</label>
+        <select name="area" class="form-select form-select-sm">
+          <option value="">Todas las áreas</option>
+          {% for a in areas %}
+          <option value="{{ a }}" {% if f_area == a %}selected{% endif %}>
+            {{ a.replace('_',' ') | title }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold mb-1">Bitácora</label>
+        <select name="bitacora_id" class="form-select form-select-sm">
+          <option value="">Todas</option>
+          {% for b in todas_bits %}
+          <option value="{{ b.id }}" {% if f_bitacora == b.id %}selected{% endif %}>
+            {{ b.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Estado</label>
+        <select name="estado" class="form-select form-select-sm">
+          <option value="" {% if not f_estado %}selected{% endif %}>Todos</option>
+          <option value="pendiente" {% if f_estado == 'pendiente' %}selected{% endif %}>Pendientes</option>
+          <option value="supervisado" {% if f_estado == 'supervisado' %}selected{% endif %}>Supervisados</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Responsable</label>
+        <select name="user_id" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          {% for u in usuarios %}
+          <option value="{{ u.id }}" {% if f_user_id == u.id %}selected{% endif %}>
+            {{ u.nombre_completo }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small fw-semibold mb-1">Desde</label>
+        <input type="date" name="fecha_desde" class="form-control form-control-sm" value="{{ f_desde }}">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small fw-semibold mb-1">Hasta</label>
+        <input type="date" name="fecha_hasta" class="form-control form-control-sm" value="{{ f_hasta }}">
+      </div>
+      <div class="col-md-1 d-flex gap-1">
+        <button type="submit" class="btn btn-brand btn-sm w-100">
+          <i class="bi bi-funnel"></i>
+        </button>
+        <a href="{{ url_for('bitacoras.supervision') }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-x"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</form>
+
+{# ── Query string actual para preservar filtros en formularios de supervisar ── #}
+{% set qs = request.query_string.decode() %}
+
+{# ── Tabla ─────────────────────────────────────────────────────────────────── #}
+{% if not items %}
+<div class="alert alert-info">No hay registros que coincidan con los filtros seleccionados.</div>
+{% else %}
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" style="font-size:0.88rem;">
+        <thead class="table-light">
+          <tr>
+            <th style="width:90px;">Fecha</th>
+            <th>Bitácora</th>
+            <th style="width:90px;">Área</th>
+            <th style="width:100px;">Tipo</th>
+            <th>Responsable</th>
+            <th style="width:110px;">Firmado</th>
+            <th style="width:130px;">Supervisión</th>
+            <th style="width:120px;" class="text-center">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          {% set reg = item.obj %}
+          <tr class="{% if not item.supervisado_at and item.firmado_at %}table-warning{% elif item.supervisado_at %}table-success bg-opacity-25{% else %}table-secondary bg-opacity-10{% endif %}">
+            {# Fecha #}
+            <td class="fw-semibold">{{ item.fecha.strftime('%d/%m/%Y') }}</td>
+
+            {# Bitácora #}
+            <td>
+              <span class="badge bg-secondary me-1" style="font-size:0.7rem;">{{ item.bitacora.clave }}</span>
+              {{ item.bitacora.nombre }}
+              {% if item.tipo == 'hab' %}
+              <span class="badge bg-info text-dark ms-1" style="font-size:0.7rem;">{{ reg.habitacion }} {{ reg.turno }}</span>
+              {% endif %}
+            </td>
+
+            {# Área #}
+            <td>
+              <span class="badge bg-light text-dark border" style="font-size:0.7rem;">
+                {{ item.bitacora.area.replace('_',' ') | title }}
+              </span>
+            </td>
+
+            {# Tipo #}
+            <td>
+              {% if item.bitacora.tipo == 'checklist' %}
+              <span class="badge bg-primary" style="font-size:0.7rem;">Checklist</span>
+              {% elif item.bitacora.tipo == 'log' %}
+              <span class="badge bg-info text-dark" style="font-size:0.7rem;">Log</span>
+              {% elif item.bitacora.tipo == 'caducidades' %}
+              <span class="badge bg-warning text-dark" style="font-size:0.7rem;">Caducidades</span>
+              {% elif item.bitacora.tipo == 'habitaciones' %}
+              <span class="badge bg-secondary" style="font-size:0.7rem;">Habitaciones</span>
+              {% endif %}
+            </td>
+
+            {# Responsable #}
+            <td>{{ item.firmado_por.nombre_completo if item.firmado_por else '—' }}</td>
+
+            {# Firmado #}
+            <td>
+              {% if item.firmado_at %}
+              <span class="text-success small">
+                <i class="bi bi-check-circle-fill me-1"></i>{{ item.firmado_at | local_dt('%H:%M') }}
+              </span>
+              {% else %}
+              <span class="text-muted small"><i class="bi bi-clock me-1"></i>Sin firma</span>
+              {% endif %}
+            </td>
+
+            {# Estado supervisión #}
+            <td>
+              {% if item.supervisado_at %}
+              <span class="text-success small fw-semibold">
+                <i class="bi bi-patch-check-fill me-1"></i>
+                {{ item.supervisado_por.nombre_completo.split()[0] if item.supervisado_por else '' }}<br>
+                <span class="text-muted fw-normal">{{ item.supervisado_at | local_dt('%d/%m %H:%M') }}</span>
+              </span>
+              {% elif not item.firmado_at %}
+              <span class="text-muted small"><i class="bi bi-dash"></i> Sin firmar</span>
+              {% else %}
+              <span class="text-warning small fw-semibold">
+                <i class="bi bi-hourglass-split me-1"></i>Pendiente
+              </span>
+              {% endif %}
+            </td>
+
+            {# Acción #}
+            <td class="text-center">
+              <div class="d-flex gap-1 justify-content-center">
+                {# Ver detalle #}
+                {% if item.tipo == 'reg' %}
+                <a href="{{ url_for('bitacoras.ver_registro', reg_id=reg.id, back='supervision', qs=qs) }}"
+                   class="btn btn-outline-secondary btn-sm" title="Ver detalle">
+                  <i class="bi bi-eye"></i>
+                </a>
+                {% elif item.tipo == 'hab' %}
+                <a href="{{ url_for('bitacoras.ver_hab_registro', reg_id=reg.id, back='supervision', qs=qs) }}"
+                   class="btn btn-outline-secondary btn-sm" title="Ver detalle">
+                  <i class="bi bi-eye"></i>
+                </a>
+                {% endif %}
+
+                {# Botón supervisar #}
+                {% if item.puede_supervisar %}
+                <button type="button" class="btn btn-success btn-sm"
+                        title="Supervisar"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalSupervisar"
+                        data-reg-id="{{ reg.id }}"
+                        data-tipo="{{ item.tipo }}"
+                        data-nombre="{{ item.bitacora.nombre }}"
+                        data-fecha="{{ item.fecha.strftime('%d/%m/%Y') }}"
+                        data-responsable="{{ item.firmado_por.nombre_completo if item.firmado_por else '' }}"
+                        data-qs="{{ qs }}">
+                  <i class="bi bi-patch-check me-1"></i>Supervisar
+                </button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{# ── Paginación ───────────────────────────────────────────────────────────── #}
+{% if total_pags > 1 %}
+<nav class="mt-3">
+  <ul class="pagination pagination-sm justify-content-center">
+    {% for p in range(1, total_pags + 1) %}
+    <li class="page-item {% if p == page %}active{% endif %}">
+      <a class="page-link" href="{{ url_for('bitacoras.supervision',
+           area=f_area, bitacora_id=f_bitacora, fecha_desde=f_desde,
+           fecha_hasta=f_hasta, estado=f_estado, user_id=f_user_id, page=p) }}">{{ p }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+
+<p class="text-muted small text-end mt-2">{{ total }} registro(s) encontrado(s)</p>
+{% endif %}
+
+{# ── Modal Supervisar ─────────────────────────────────────────────────────── #}
+<div class="modal fade" id="modalSupervisar" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-patch-check me-2 text-success"></i>Supervisar registro</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="formSupervisar">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="from_supervision" value="1">
+        <input type="hidden" name="qs" id="modalQs" value="">
+        <div class="modal-body">
+          <p class="small mb-1"><strong id="modalNombre"></strong></p>
+          <p class="text-muted small mb-3"><span id="modalFecha"></span> — <span id="modalResp"></span></p>
+          <label class="form-label fw-semibold">PIN de firma</label>
+          <input type="password" name="pin" id="pinInput" class="form-control form-control-lg text-center"
+                 inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="••••" autocomplete="off" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-patch-check me-1"></i>Confirmar supervisión
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('modalSupervisar').addEventListener('show.bs.modal', function(e) {
+  var btn = e.relatedTarget;
+  var tipo = btn.dataset.tipo;
+  var regId = btn.dataset.regId;
+  var qs = btn.dataset.qs;
+
+  // Construir URL de acción según tipo
+  var url = tipo === 'hab'
+    ? '/bitacoras/registros-hab/' + regId + '/supervisar'
+    : '/bitacoras/registros/' + regId + '/supervisar';
+
+  document.getElementById('formSupervisar').action = url;
+  document.getElementById('modalNombre').textContent = btn.dataset.nombre;
+  document.getElementById('modalFecha').textContent = btn.dataset.fecha;
+  document.getElementById('modalResp').textContent = btn.dataset.responsable;
+  document.getElementById('modalQs').value = qs;
+  document.getElementById('pinInput').value = '';
+  setTimeout(function() { document.getElementById('pinInput').focus(); }, 300);
+});
+</script>
+{% endblock %}

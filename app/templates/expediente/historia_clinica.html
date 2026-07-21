@@ -1,0 +1,708 @@
+{% extends "base.html" %}
+{% from "firma/_firma_badge.html" import firma_badge, firma_modal %}
+{% block title %}Historia Clínica — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+
+{# ── Barra de acciones ──────────────────────────────────────────────────── #}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Expediente
+    </a>
+    <h3 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-journal-medical me-2" style="color: var(--brand-blue);"></i>
+      Historia clínica
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('expediente.historia_clinica_pdf', expediente_id=expediente.id) }}"
+       target="_blank" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+  </div>
+</div>
+
+{# ── Formulario ────────────────────────────────────────────────────────── #}
+{% if hc %}{{ firma_badge(hc, "historia_clinica") }}{% endif %}
+
+<form method="POST" id="form-hc" id="form-hc">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {# Datos del paciente (solo lectura) #}
+  <div class="card mb-3 no-print">
+    <div class="card-header bg-light"><i class="bi bi-person me-2"></i>Datos del paciente</div>
+    <div class="card-body">
+      <div class="row g-2 small">
+        <div class="col-md-6"><span class="text-muted">Nombre:</span> <strong>{{ patient.nombre_completo }}</strong></div>
+        <div class="col-md-3"><span class="text-muted">Edad:</span> {{ patient.edad ~ ' años' if patient.edad else '—' }}</div>
+        <div class="col-md-3"><span class="text-muted">Sexo:</span> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</div>
+        <div class="col-md-4"><span class="text-muted">Fecha nac.:</span> {{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</div>
+        <div class="col-md-4"><span class="text-muted">Tipo sangre:</span> {{ patient.tipo_sangre or '—' }}</div>
+        <div class="col-md-4"><span class="text-muted">Alergias:</span> <span class="{{ 'text-danger fw-semibold' if patient.alergias else '' }}">{{ patient.alergias or 'Ninguna registrada' }}</span></div>
+      </div>
+    </div>
+  </div>
+
+  {# Fecha y médico #}
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-calendar3 me-2"></i>Fecha de elaboración y médico</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="fecha_elaboracion" class="form-control"
+                 value="{{ hc.fecha_elaboracion.strftime('%Y-%m-%dT%H:%M') if hc and hc.fecha_elaboracion else fecha_default }}">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">Médico</label>
+          <input type="text" name="nombre_medico" class="form-control"
+                 value="{{ (hc.nombre_medico if hc and hc.nombre_medico) or nombre_medico_default }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Religión</label>
+          <input type="text" name="religion" class="form-control"
+                 value="{{ hc.religion or '' if hc else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Ocupación</label>
+          <input type="text" name="ocupacion" class="form-control"
+                 value="{{ hc.ocupacion or '' if hc else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Escolaridad</label>
+          <input type="text" name="escolaridad" class="form-control"
+                 value="{{ hc.escolaridad or '' if hc else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Estado civil</label>
+          <select name="estado_civil" class="form-select">
+            <option value="">—</option>
+            {% for op in ['Soltero(a)', 'Casado(a)', 'Unión libre', 'Divorciado(a)', 'Viudo(a)'] %}
+            <option value="{{ op }}" {{ 'selected' if hc and hc.estado_civil == op }}>{{ op }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Familiar responsable</label>
+          <input type="text" name="familiar_responsable_nombre" class="form-control"
+                 placeholder="Nombre completo"
+                 value="{{ hc.familiar_responsable_nombre or '' if hc else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Teléfono familiar responsable</label>
+          <input type="text" name="familiar_responsable_telefono" class="form-control"
+                 placeholder="10 dígitos"
+                 value="{{ hc.familiar_responsable_telefono or '' if hc else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# Motivo de consulta y evolución del padecimiento #}
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-chat-left-text me-2"></i>Motivo de consulta</div>
+    <div class="card-body">
+      <textarea name="motivo_consulta" class="form-control" rows="3"
+                placeholder="Descripción del motivo de consulta...">{{ (hc.motivo_consulta if hc and hc.motivo_consulta) or internamiento.motivo_ingreso or '' }}</textarea>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-clock-history me-2"></i>Evolución del padecimiento actual</div>
+    <div class="card-body">
+      <textarea name="evolucion_padecimiento" class="form-control" rows="4"
+                placeholder="Descripción cronológica del padecimiento actual...">{{ (hc.evolucion_padecimiento if hc and hc.evolucion_padecimiento) or '' }}</textarea>
+    </div>
+  </div>
+
+  {# Accordion con secciones clínicas #}
+  <div class="accordion mb-3" id="acc-hc">
+
+    {# AHF #}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button {% if not (hc and (hc.ahf_diabetes or hc.ahf_hipertension or hc.ahf_otros)) %}collapsed{% endif %}"
+                type="button" data-bs-toggle="collapse" data-bs-target="#acc-ahf">
+          <strong>Antecedentes Heredofamiliares (AHF)</strong>
+        </button>
+      </h2>
+      <div id="acc-ahf" class="accordion-collapse collapse {% if hc and (hc.ahf_diabetes or hc.ahf_hipertension or hc.ahf_otros) %}show{% endif %}"
+           data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <div class="row g-3">
+            {% set ahf_items = [
+              ('ahf_diabetes','Diabetes'),('ahf_hipertension','Hipertensión'),
+              ('ahf_cancer','Cáncer'),('ahf_renal','Renal'),
+              ('ahf_cardiovascular','Cardiovascular'),('ahf_genetico','Genético')
+            ] %}
+            {% for fname, label in ahf_items %}
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <input type="text" name="{{ fname }}" class="form-control form-control-sm"
+                     placeholder="Ej. Madre" value="{{ getattr(hc, fname) or '' if hc else '' }}">
+            </div>
+            {% endfor %}
+            <div class="col-12">
+              <label class="form-label fw-semibold small">Otros</label>
+              <input type="text" name="ahf_otros" class="form-control form-control-sm"
+                     value="{{ hc.ahf_otros or '' if hc else '' }}">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# ANP #}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#acc-anp">
+          <strong>Antecedentes No Patológicos (ANP)</strong>
+        </button>
+      </h2>
+      <div id="acc-anp" class="accordion-collapse collapse" data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <div class="row g-3">
+            {% set anp_items = [
+              ('anp_actividad_fisica','Actividad física'),
+              ('anp_alimentacion','Alimentación'),
+              ('anp_hogar','Hogar (personas / habitaciones / servicios)'),
+              ('anp_animales','Animales'),
+              ('anp_inmunizaciones','Inmunizaciones'),
+              ('anp_grupo_sanguineo','Grupo sanguíneo y RH'),
+              ('anp_protesis','Prótesis'),
+            ] %}
+            {% for fname, label in anp_items %}
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <input type="text" name="{{ fname }}" class="form-control form-control-sm"
+                     value="{{ getattr(hc, fname) or '' if hc else (patient.tipo_sangre if fname == 'anp_grupo_sanguineo' else '') }}">
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# APP #}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#acc-app">
+          <strong>Antecedentes Personales Patológicos (APP)</strong>
+        </button>
+      </h2>
+      <div id="acc-app" class="accordion-collapse collapse" data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <div class="row g-3">
+            {% set app_inline = [
+              ('app_tabaquismo','Tabaquismo'),('app_alcoholismo','Alcoholismo'),
+              ('app_toxicomanias','Toxicomanías'),('app_transfusiones','Transfusiones'),
+            ] %}
+            {% for fname, label in app_inline %}
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <input type="text" name="{{ fname }}" class="form-control form-control-sm"
+                     value="{{ getattr(hc, fname) or '' if hc else '' }}">
+            </div>
+            {% endfor %}
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Alergias</label>
+              <input type="text" name="app_alergias" class="form-control form-control-sm"
+                     value="{{ (hc.app_alergias if hc and hc.app_alergias) or patient.alergias or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Enfermedades de la infancia y secuelas</label>
+              <input type="text" name="app_enf_infancia" class="form-control form-control-sm"
+                     value="{{ hc.app_enf_infancia or '' if hc else '' }}">
+            </div>
+            {% set app_text = [
+              ('app_quirurgicos','Quirúrgicos'),('app_traumaticos','Traumáticos'),
+              ('app_hospitalizaciones','Hospitalizaciones'),('app_enfermedades','Enfermedades'),
+              ('app_medicamentos','Medicamentos actuales'),
+            ] %}
+            {% for fname, label in app_text %}
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <textarea name="{{ fname }}" class="form-control form-control-sm" rows="2">{{ getattr(hc, fname) or '' if hc else '' }}</textarea>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# AGO — solo si paciente es femenino o no especificado #}
+    {% if not patient.sexo or patient.sexo == 'F' %}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#acc-ago">
+          <strong>Antecedentes Gineco-Obstétricos (AGO)</strong>
+        </button>
+      </h2>
+      <div id="acc-ago" class="accordion-collapse collapse" data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <div class="row g-3">
+            <div class="col-md-2">
+              <label class="form-label fw-semibold small">Menarca (años)</label>
+              <input type="text" name="ago_menarca" class="form-control form-control-sm"
+                     value="{{ hc.ago_menarca or '' if hc else '' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small">Menstruación</label>
+              <input type="text" name="ago_menstruacion" class="form-control form-control-sm"
+                     placeholder="Regular / Irregular" value="{{ hc.ago_menstruacion or '' if hc else '' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label fw-semibold small">Ritmo (días)</label>
+              <input type="text" name="ago_ritmo" class="form-control form-control-sm"
+                     placeholder="28 x 5" value="{{ hc.ago_ritmo or '' if hc else '' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small">FUM</label>
+              <input type="text" name="ago_fum" class="form-control form-control-sm"
+                     placeholder="dd/mm/aaaa" value="{{ hc.ago_fum or '' if hc else '' }}">
+            </div>
+            {% set ago_nums = [
+              ('ago_gestas','G'),('ago_partos','P'),('ago_cesareas','C'),('ago_abortos','A')
+            ] %}
+            {% for fname, label in ago_nums %}
+            <div class="col-md-1">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <input type="text" name="{{ fname }}" class="form-control form-control-sm"
+                     value="{{ getattr(hc, fname) or '' if hc else '' }}">
+            </div>
+            {% endfor %}
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small">Fecha último parto</label>
+              <input type="text" name="ago_ultimo_parto" class="form-control form-control-sm"
+                     value="{{ hc.ago_ultimo_parto or '' if hc else '' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small">Lactancia</label>
+              <input type="text" name="ago_lactancia" class="form-control form-control-sm"
+                     value="{{ hc.ago_lactancia or '' if hc else '' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label fw-semibold small">Última citología (PAP)</label>
+              <input type="text" name="ago_ultima_citologia" class="form-control form-control-sm"
+                     placeholder="dd/mm/aaaa" value="{{ hc.ago_ultima_citologia or '' if hc else '' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small">Resultado PAP</label>
+              <input type="text" name="ago_resultado_citologia" class="form-control form-control-sm"
+                     placeholder="Normal / ASCUS / NIC I..." value="{{ hc.ago_resultado_citologia or '' if hc else '' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label fw-semibold small">IVSA (años)</label>
+              <input type="text" name="ago_ivsa" class="form-control form-control-sm"
+                     value="{{ hc.ago_ivsa or '' if hc else '' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label fw-semibold small">No. parejas</label>
+              <input type="text" name="ago_num_parejas" class="form-control form-control-sm"
+                     value="{{ hc.ago_num_parejas or '' if hc else '' }}">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold small">Método de planificación familiar</label>
+              <input type="text" name="ago_planificacion" class="form-control form-control-sm"
+                     value="{{ hc.ago_planificacion or '' if hc else '' }}">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold small">Complicaciones</label>
+              <textarea name="ago_complicaciones" class="form-control form-control-sm" rows="2">{{ hc.ago_complicaciones or '' if hc else '' }}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {# IAS #}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#acc-ias">
+          <strong>Interrogatorio por Aparatos y Sistemas (IAS)</strong>
+        </button>
+      </h2>
+      <div id="acc-ias" class="accordion-collapse collapse" data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <div class="row g-3">
+            {% set ias_items = [
+              ('ias_respiratorio_cardiovascular','Respiratorio / Cardiovascular'),
+              ('ias_digestivo','Digestivo'),
+              ('ias_endocrino','Endocrino'),
+              ('ias_musculo_esqueletico','Músculo-esquelético'),
+              ('ias_genito_urinario','Genito-urinario'),
+              ('ias_hematopoyetico','Hematopoyético-linfático'),
+              ('ias_piel','Piel y anexos'),
+              ('ias_neurologico','Neurológico y psiquiátrico'),
+            ] %}
+            {% for fname, label in ias_items %}
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <textarea name="{{ fname }}" class="form-control form-control-sm" rows="2">{{ getattr(hc, fname) or '' if hc else '' }}</textarea>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Exploración física #}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button {% if hc and hc.ef_ta %}{% else %}collapsed{% endif %}"
+                type="button" data-bs-toggle="collapse" data-bs-target="#acc-ef">
+          <strong>Exploración Física</strong>
+        </button>
+      </h2>
+      <div id="acc-ef" class="accordion-collapse collapse {% if hc and hc.ef_ta %}show{% endif %}"
+           data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <p class="fw-semibold small text-muted text-uppercase mb-2">Signos vitales</p>
+          <div class="row g-3 mb-3">
+            {% set sv = [
+              ('ef_talla','Talla','Ej. 1.68 m'),('ef_peso','Peso','Ej. 70 kg'),
+              ('ef_ta','T.A.','Ej. 120/80'),('ef_fc','F.C.','lpm'),
+              ('ef_fr','F.R.','rpm'),('ef_temperatura','Temp.','°C'),
+            ] %}
+            {% for fname, label, ph in sv %}
+            <div class="col-md-2">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <input type="text" name="{{ fname }}" class="form-control form-control-sm"
+                     placeholder="{{ ph }}" value="{{ getattr(hc, fname) or '' if hc else '' }}">
+            </div>
+            {% endfor %}
+          </div>
+          <p class="fw-semibold small text-muted text-uppercase mb-2">Por regiones</p>
+          <div class="row g-3">
+            {% set ef_items = [
+              ('ef_habitus_exterior','Hábitus exterior'),
+              ('ef_piel','Piel y anexos'),
+              ('ef_cabeza_cuello','Cabeza y cuello'),
+              ('ef_torax','Tórax'),
+              ('ef_abdomen','Abdomen'),
+              ('ef_genitales','Genitales'),
+              ('ef_extremidades','Extremidades'),
+              ('ef_sistema_nervioso','Sistema nervioso'),
+            ] %}
+            {% for fname, label in ef_items %}
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">{{ label }}</label>
+              <textarea name="{{ fname }}" class="form-control form-control-sm" rows="2">{{ getattr(hc, fname) or '' if hc else '' }}</textarea>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Exámenes previos y observaciones #}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#acc-exam">
+          <strong>Exámenes de laboratorio / gabinete previos</strong>
+        </button>
+      </h2>
+      <div id="acc-exam" class="accordion-collapse collapse" data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <textarea name="examenes_previos" class="form-control" rows="4"
+                    placeholder="Resultados relevantes de estudios previos...">{{ hc.examenes_previos or '' if hc else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#acc-obs">
+          <strong>Observaciones / Comentarios finales</strong>
+        </button>
+      </h2>
+      <div id="acc-obs" class="accordion-collapse collapse" data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <textarea name="observaciones" class="form-control" rows="4"
+                    placeholder="Observaciones adicionales...">{{ hc.observaciones or '' if hc else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+
+    {# Diagnóstico y plan #}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button {% if hc and hc.diagnosticos %}{% else %}collapsed{% endif %}"
+                type="button" data-bs-toggle="collapse" data-bs-target="#acc-dx">
+          <strong>Diagnóstico y Plan</strong>
+        </button>
+      </h2>
+      <div id="acc-dx" class="accordion-collapse collapse {% if hc and hc.diagnosticos %}show{% endif %}"
+           data-bs-parent="#acc-hc">
+        <div class="accordion-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-semibold">Diagnósticos</label>
+              <textarea name="diagnosticos" class="form-control" rows="3"
+                        placeholder="Diagnósticos definitivos o presuntivos..."
+                        data-cie="cie10" autocomplete="off">{{ (hc.diagnosticos if hc and hc.diagnosticos) or internamiento.diagnostico_ingreso or '' }}</textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Plan de estudio</label>
+              <textarea name="plan_estudio" class="form-control" rows="3">{{ hc.plan_estudio or '' if hc else '' }}</textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Plan de manejo</label>
+              <textarea name="plan_manejo" class="form-control" rows="3">{{ hc.plan_manejo or '' if hc else '' }}</textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Pronóstico</label>
+              <textarea name="pronostico" class="form-control" rows="3">{{ hc.pronostico or '' if hc else '' }}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>{# /accordion #}
+
+  <div class="d-flex justify-content-end gap-3 mb-4 no-print">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary">Cancelar</a>
+    {% if not (hc and hc.firmado) and puede_editar %}
+    <button type="submit" class="btn btn-brand px-5">
+      <i class="bi bi-floppy me-2"></i>Guardar historia clínica
+    </button>
+    {% elif not puede_editar %}
+    <span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura — sin permiso de edición</span>
+    {% endif %}
+  </div>
+</form>
+
+{% if hc and hc.firmado %}
+<script>
+  document.querySelectorAll('#form-hc input, #form-hc textarea, #form-hc select')
+    .forEach(el => el.setAttribute('disabled', true));
+</script>
+{% endif %}
+{{ firma_modal() }}
+
+{# ── Documento imprimible ──────────────────────────────────────────────── #}
+{% if hc %}
+<div class="print-area">
+
+  <div class="text-center mb-4 pb-3 border-bottom">
+    <h5 class="fw-bold mb-0 text-uppercase">{{ hms_org_name }}</h5>
+    <p class="small mb-0">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <h6 class="fw-bold text-uppercase mt-2 mb-0">Historia Clínica</h6>
+    <p class="font-monospace small text-muted mt-1 mb-0">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+
+  {# Identificación #}
+  <div class="row g-2 mb-3 small">
+    <div class="col-8"><strong>Nombre:</strong> {{ patient.nombre_completo | upper }}</div>
+    <div class="col-4"><strong>Fecha:</strong> {{ hc.fecha_elaboracion.strftime('%d/%m/%Y %H:%M') if hc.fecha_elaboracion else '—' }}</div>
+    <div class="col-3"><strong>Fecha nac.:</strong> {{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</div>
+    <div class="col-2"><strong>Edad:</strong> {{ patient.edad ~ ' años' if patient.edad else '—' }}</div>
+    <div class="col-2"><strong>Sexo:</strong> {{ 'M' if patient.sexo == 'M' else ('F' if patient.sexo == 'F' else '—') }}</div>
+    <div class="col-2"><strong>Religion:</strong> {{ hc.religion or '—' }}</div>
+    <div class="col-3"><strong>G.S.:</strong> {{ hc.anp_grupo_sanguineo or patient.tipo_sangre or '—' }}</div>
+    <div class="col-4"><strong>Domicilio:</strong> {{ patient.direccion or '—' }}{% if patient.municipio %}, {{ patient.municipio }}{% endif %}</div>
+    <div class="col-3"><strong>Tel.:</strong> {{ patient.telefono or '—' }}</div>
+    <div class="col-3"><strong>Ocupación:</strong> {{ hc.ocupacion or '—' }}</div>
+    <div class="col-3"><strong>Escolaridad:</strong> {{ hc.escolaridad or '—' }}</div>
+    <div class="col-3"><strong>Estado civil:</strong> {{ hc.estado_civil or '—' }}</div>
+    <div class="col-3"><strong>Lugar de origen:</strong> {{ patient.estado or '—' }}</div>
+    <div class="col-4"><strong>Familiar responsable:</strong> {{ patient.contacto_emergencia_nombre or '—' }}</div>
+    <div class="col-3"><strong>Tel. familiar:</strong> {{ patient.telefono_emergencia or '—' }}</div>
+  </div>
+
+  {% macro fila(label, valor) %}
+  <div class="row mb-1 small">
+    <div class="col-3 fw-semibold">{{ label }}</div>
+    <div class="col-9">{{ valor or '—' }}</div>
+  </div>
+  {% endmacro %}
+
+  {% macro seccion(titulo) %}
+  <p class="fw-bold text-uppercase small border-bottom mb-1 mt-2">{{ titulo }}</p>
+  {% endmacro %}
+
+  {# Motivo y evolución #}
+  <div class="hc-seccion">
+  {{ seccion('Motivo de consulta') }}
+  <p class="small mb-2">{{ hc.motivo_consulta or internamiento.motivo_ingreso or '—' }}</p>
+  {% if hc.evolucion_padecimiento %}
+  {{ seccion('Evolución del padecimiento actual') }}
+  <p class="small mb-2">{{ hc.evolucion_padecimiento }}</p>
+  {% endif %}
+  </div>
+
+  {# AHF #}
+  <div class="hc-seccion">
+  {{ seccion('Antecedentes Heredofamiliares') }}
+  <div class="row g-1 small mb-2">
+    {% for label, val in [('Diabetes', hc.ahf_diabetes),('Hipertensión', hc.ahf_hipertension),
+       ('Cáncer', hc.ahf_cancer),('Renal', hc.ahf_renal),
+       ('Cardiovascular', hc.ahf_cardiovascular),('Genético', hc.ahf_genetico)] %}
+    <div class="col-4"><strong>{{ label }}:</strong> {{ val or '—' }}</div>
+    {% endfor %}
+    {% if hc.ahf_otros %}<div class="col-12"><strong>Otros:</strong> {{ hc.ahf_otros }}</div>{% endif %}
+  </div>
+  </div>
+
+  {# ANP #}
+  <div class="hc-seccion">
+  {{ seccion('Antecedentes No Patológicos') }}
+  <div class="row g-1 small mb-2">
+    {% for label, val in [('Act. física', hc.anp_actividad_fisica),
+       ('Alimentación', hc.anp_alimentacion),('Hogar', hc.anp_hogar),
+       ('Animales', hc.anp_animales),('Inmunizaciones', hc.anp_inmunizaciones),
+       ('Prótesis', hc.anp_protesis)] %}
+    {% if val %}<div class="col-6"><strong>{{ label }}:</strong> {{ val }}</div>{% endif %}
+    {% endfor %}
+  </div>
+  </div>
+
+  {# APP #}
+  <div class="hc-seccion">
+  {{ seccion('Antecedentes Personales Patológicos') }}
+  <div class="row g-1 small mb-2">
+    {% for label, val in [('Tabaquismo', hc.app_tabaquismo),('Alcoholismo', hc.app_alcoholismo),
+       ('Toxicomanías', hc.app_toxicomanias),('Transfusiones', hc.app_transfusiones),
+       ('Alergias', hc.app_alergias)] %}
+    <div class="col-4"><strong>{{ label }}:</strong> {{ val or '—' }}</div>
+    {% endfor %}
+  </div>
+  {% for label, val in [('Enf. infancia', hc.app_enf_infancia),('Quirúrgicos', hc.app_quirurgicos),
+     ('Traumáticos', hc.app_traumaticos),('Hospitalizaciones', hc.app_hospitalizaciones),
+     ('Enfermedades', hc.app_enfermedades),('Medicamentos', hc.app_medicamentos)] %}
+  {% if val %}{{ fila(label, val) }}{% endif %}
+  {% endfor %}
+  </div>
+
+  {# AGO — solo si aplica #}
+  {% if patient.sexo == 'F' or not patient.sexo %}
+  {% if hc.ago_menarca or hc.ago_gestas %}
+  <div class="hc-seccion">
+  {{ seccion('Antecedentes Gineco-Obstétricos') }}
+  <div class="row g-1 small mb-2">
+    {% for label, val in [('Menarca', hc.ago_menarca ~ ' años' if hc.ago_menarca else None),
+       ('Menstruación', hc.ago_menstruacion),('Ritmo', hc.ago_ritmo),('FUM', hc.ago_fum),
+       ('G', hc.ago_gestas),('P', hc.ago_partos),('C', hc.ago_cesareas),('A', hc.ago_abortos),
+       ('Último parto', hc.ago_ultimo_parto),('Lactancia', hc.ago_lactancia),
+       ('PAP', hc.ago_ultima_citologia),('IVSA', hc.ago_ivsa ~ ' años' if hc.ago_ivsa else None),
+       ('Parejas', hc.ago_num_parejas),('Planificación', hc.ago_planificacion)] %}
+    {% if val %}<div class="col-3"><strong>{{ label }}:</strong> {{ val }}</div>{% endif %}
+    {% endfor %}
+  </div>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {# IAS #}
+  {% set any_ias = hc.ias_respiratorio_cardiovascular or hc.ias_digestivo or hc.ias_endocrino %}
+  {% if any_ias %}
+  <div class="hc-seccion">
+  {{ seccion('Interrogatorio por Aparatos y Sistemas') }}
+  {% for label, val in [
+    ('Resp./Cardiovascular', hc.ias_respiratorio_cardiovascular),
+    ('Digestivo', hc.ias_digestivo),('Endocrino', hc.ias_endocrino),
+    ('Músculo-esq.', hc.ias_musculo_esqueletico),('Genito-urinario', hc.ias_genito_urinario),
+    ('Hematopoyético', hc.ias_hematopoyetico),('Piel', hc.ias_piel),
+    ('Neurológico', hc.ias_neurologico)] %}
+  {% if val %}{{ fila(label, val) }}{% endif %}
+  {% endfor %}
+  </div>
+  {% endif %}
+
+  {# EF — Signos vitales #}
+  <div class="hc-seccion">
+  {{ seccion('Exploración Física') }}
+  <div class="row g-1 small mb-2">
+    {% for label, val in [('Talla', hc.ef_talla),('Peso', hc.ef_peso),
+       ('T.A.', hc.ef_ta),('F.C.', hc.ef_fc),('F.R.', hc.ef_fr),('Temp.', hc.ef_temperatura)] %}
+    <div class="col-2"><strong>{{ label }}:</strong> {{ val or '—' }}</div>
+    {% endfor %}
+  </div>
+  {% for label, val in [('Hábitus exterior', hc.ef_habitus_exterior),
+     ('Piel y anexos', hc.ef_piel),('Cabeza y cuello', hc.ef_cabeza_cuello),
+     ('Tórax', hc.ef_torax),('Abdomen', hc.ef_abdomen),('Genitales', hc.ef_genitales),
+     ('Extremidades', hc.ef_extremidades),('Sist. nervioso', hc.ef_sistema_nervioso)] %}
+  {% if val %}{{ fila(label, val) }}{% endif %}
+  {% endfor %}
+  </div>
+
+  {% if hc.examenes_previos %}
+  <div class="hc-seccion">
+  {{ seccion('Exámenes de laboratorio / gabinete previos') }}
+  <p class="small mb-2">{{ hc.examenes_previos }}</p>
+  </div>
+  {% endif %}
+  {% if hc.observaciones %}
+  <div class="hc-seccion">
+  {{ seccion('Observaciones / Comentarios finales') }}
+  <p class="small mb-2">{{ hc.observaciones }}</p>
+  </div>
+  {% endif %}
+
+  {# Diagnóstico y plan #}
+  <div class="hc-seccion">
+  {{ seccion('Diagnóstico y Plan') }}
+  {% if hc.diagnosticos %}{{ fila('Diagnósticos', hc.diagnosticos) }}{% endif %}
+  {% if hc.plan_estudio %}{{ fila('Plan de estudio', hc.plan_estudio) }}{% endif %}
+  {% if hc.plan_manejo %}{{ fila('Plan de manejo', hc.plan_manejo) }}{% endif %}
+  {% if hc.pronostico %}{{ fila('Pronóstico', hc.pronostico) }}{% endif %}
+  </div>
+
+  {# Firma médico #}
+  <div class="row mt-4 gx-4">
+    <div class="col-5 offset-7 text-center">
+      <div class="border-top pt-2 mt-4">
+        <p class="mb-0 small fw-semibold">{{ hc.nombre_medico or nombre_medico_default }}</p>
+        <p class="mb-0 small text-muted">Nombre, firma y sello del médico</p>
+      </div>
+    </div>
+  </div>
+
+</div>{# /print-area #}
+{% endif %}
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.doc-section-title { font-weight: 700; text-transform: uppercase; font-size: 9pt; margin-bottom: 0.2rem; }
+@media print {
+  .no-print, nav, .sidebar, header, footer, .accordion-button::after { display: none !important; }
+  .accordion-collapse { display: block !important; }
+  .print-area { display: block !important; padding: 0; margin: 0; }
+  /* Cada sección no se rompe internamente; los saltos naturales caen ENTRE secciones */
+  .hc-seccion { page-break-inside: avoid; break-inside: avoid; }
+  body { font-size: 8.5pt; }
+  .print-area .mb-4 { margin-bottom: 0.2rem !important; }
+  .print-area .pb-3 { padding-bottom: 0.1rem !important; }
+  .print-area .mb-3 { margin-bottom: 0.15rem !important; }
+  .print-area .mb-2 { margin-bottom: 0.08rem !important; }
+  .print-area .mb-1 { margin-bottom: 0.04rem !important; }
+  .print-area .mt-2 { margin-top: 0.1rem !important; }
+  .print-area .mt-4 { margin-top: 0.2rem !important; }
+  .print-area .g-1 > * { padding-top: 0.05rem; padding-bottom: 0.05rem; }
+  .print-area .g-2 > * { padding-top: 0.08rem; padding-bottom: 0.08rem; }
+  @page { margin: 0.9cm; size: letter; }
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/cie-autocomplete.js') }}"></script>
+{% endblock %}

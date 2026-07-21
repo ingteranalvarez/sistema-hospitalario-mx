@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{{ url_for('inventario.list_productos') }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Inventario
+  </a>
+  <h2 class="fw-bold mt-2" style="color: var(--brand-gray);">
+    <i class="bi bi-box-seam me-2" style="color: var(--brand-blue);"></i>{{ title }}
+  </h2>
+</div>
+
+<form method="POST" style="max-width: 800px;">
+  {{ form.hidden_tag() }}
+
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-tag me-2"></i>Identificación</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.codigo.label.text }}</label>
+          {{ form.codigo(class="form-control font-monospace" + (" is-invalid" if form.codigo.errors else ""),
+                         placeholder="Ej. MA001",
+                         id="codigo-input") }}
+          {% for e in form.codigo.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          {% if producto is not defined %}
+          <div class="form-check mt-2">
+            {{ form.asignar_codigo_auto(class="form-check-input", id="auto-codigo") }}
+            <label class="form-check-label small" for="auto-codigo">
+              {{ form.asignar_codigo_auto.label.text }}
+            </label>
+          </div>
+          <div class="form-text" id="codigo-hint">Deja vacío si no tiene código, o activa la opción de arriba.</div>
+          {% else %}
+          <div class="form-text">Deja vacío si no tiene código.</div>
+          {% endif %}
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">{{ form.nombre.label.text }} <span class="text-danger">*</span></label>
+          {{ form.nombre(class="form-control" + (" is-invalid" if form.nombre.errors else "")) }}
+          {% for e in form.nombre.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.familia.label.text }} <span class="text-danger">*</span></label>
+          {{ form.familia(class="form-select" + (" is-invalid" if form.familia.errors else "")) }}
+          {% for e in form.familia.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.unidad.label.text }}</label>
+          {{ form.unidad(class="form-control" + (" is-invalid" if form.unidad.errors else "")) }}
+          {% for e in form.unidad.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.precio_venta.label.text }}</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            {{ form.precio_venta(class="form-control" + (" is-invalid" if form.precio_venta.errors else ""),
+                                  placeholder="0.00") }}
+            {% for e in form.precio_venta.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch">
+            {{ form.controla_stock(class="form-check-input", role="switch") }}
+            <label class="form-check-label fw-semibold" for="{{ form.controla_stock.id }}">
+              {{ form.controla_stock.label.text }}
+            </label>
+            <div class="form-text">Activa esto para materiales físicos (agujas, gasas, medicamentos, etc.)</div>
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">{{ form.notas.label.text }}</label>
+          {{ form.notas(class="form-control", rows=2) }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-3 justify-content-end">
+    <a href="{{ url_for('inventario.list_productos') }}" class="btn btn-outline-secondary btn-lg">Cancelar</a>
+    <button type="submit" class="btn btn-brand btn-lg px-5">
+      <i class="bi bi-check-lg me-2"></i>
+      {% if producto is defined %}Guardar cambios{% else %}Registrar producto{% endif %}
+    </button>
+  </div>
+</form>
+
+{% if producto is not defined %}
+<script>
+(function() {
+  const auto    = document.getElementById('auto-codigo');
+  const codigo  = document.getElementById('codigo-input');
+  const familia = document.getElementById('{{ form.familia.id }}');
+  const hint    = document.getElementById('codigo-hint');
+  if (!auto || !codigo || !familia || !hint) return;
+
+  function sync() {
+    if (auto.checked) {
+      codigo.value = '';
+      codigo.disabled = true;
+      codigo.classList.add('bg-light');
+      fetch('{{ url_for("inventario.api_siguiente_codigo") }}?familia=' + encodeURIComponent(familia.value))
+        .then(r => r.json())
+        .then(data => {
+          if (data.codigo) {
+            hint.textContent = 'Se asignará: ' + data.codigo;
+            codigo.placeholder = data.codigo;
+          } else {
+            hint.textContent = 'No hay prefijo para esta familia.';
+          }
+        })
+        .catch(() => { hint.textContent = 'Se asignará el siguiente código disponible.'; });
+    } else {
+      codigo.disabled = false;
+      codigo.classList.remove('bg-light');
+      codigo.placeholder = 'Ej. MA001';
+      hint.textContent = 'Deja vacío si no tiene código, o activa la opción de arriba.';
+    }
+  }
+  auto.addEventListener('change', sync);
+  familia.addEventListener('change', () => { if (auto.checked) sync(); });
+  sync();
+})();
+</script>
+{% endif %}
+{% endblock %}

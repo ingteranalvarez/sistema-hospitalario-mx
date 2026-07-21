@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Bitácora de Temperatura{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-thermometer-half me-2 text-danger"></i>Bitácoras de Temperatura</h4>
+    <small class="text-muted">Registro mensual de equipos de refrigeración — RC-5 / GSP-6G</small>
+  </div>
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <select name="anio" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for y in range(2024, 2028) %}
+        <option value="{{ y }}" {{ 'selected' if y == anio }}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <a href="{{ url_for('ctrl_bitacoras.temperatura_nuevo') }}" class="btn btn-danger btn-sm">
+      <i class="bi bi-plus-circle"></i> Nuevo registro
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Control
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Periodo</th><th>Equipo</th><th>Modelo / S/N</th>
+            <th>Temp. Máx</th><th>Temp. Mín</th><th>Temp. Prom</th>
+            <th>Humedad Prom</th><th>Aprobación</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in registros %}
+          <tr>
+            <td class="fw-semibold">{{ '%02d/%s'|format(r.mes, r.anio) }}</td>
+            <td class="small">{{ equipos.get(r.equipo_tipo, r.equipo_tipo or '—') }}</td>
+            <td class="small text-muted">{{ r.modelo_equipo or '—' }} / {{ r.numero_serie or '—' }}</td>
+            <td>
+              {% if r.temp_max is not none %}
+              <span class="{{ 'text-danger fw-semibold' if r.fuera_de_rango else '' }}">{{ '%.1f'|format(r.temp_max) }}°C</span>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ '%.1f'|format(r.temp_min)~'°C' if r.temp_min is not none else '—' }}</td>
+            <td>{{ '%.1f'|format(r.temp_avg)~'°C' if r.temp_avg is not none else '—' }}</td>
+            <td>{{ '%.1f'|format(r.hum_avg)~'%' if r.hum_avg is not none else '—' }}</td>
+            <td>
+              {% if r.aprobado_completo %}<span class="badge bg-success">Aprobado</span>
+              {% elif r.aprobado_jefe %}<span class="badge bg-info text-dark">Falta RS</span>
+              {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('ctrl_bitacoras.temperatura_detalle', temp_id=r.id) }}"
+                   class="btn btn-outline-primary btn-sm py-0 px-1" title="Ver"><i class="bi bi-eye"></i></a>
+                <a href="{{ url_for('ctrl_bitacoras.temperatura_pdf', temp_id=r.id) }}"
+                   class="btn btn-outline-danger btn-sm py-0 px-1" title="PDF" target="_blank">
+                  <i class="bi bi-file-earmark-pdf"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" class="text-center text-muted py-4">
+              Sin registros en {{ anio }}. <a href="{{ url_for('ctrl_bitacoras.temperatura_nuevo') }}">Agregar el primero</a>.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

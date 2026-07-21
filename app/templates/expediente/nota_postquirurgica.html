@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% from "firma/_firma_badge.html" import firma_badge, firma_modal %}
+{% block title %}Nota post-quirúrgica — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Expediente</a>
+    <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">
+      <i class="bi bi-bandaid me-2" style="color:var(--brand-blue);"></i>Nota post-quirúrgica
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  {% if nota %}
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('expediente.nota_postquirurgica_pdf', expediente_id=expediente.id) }}"
+       target="_blank" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+{% if nota %}{{ firma_badge(nota, "nota_postquirurgica") }}{% endif %}
+
+<form method="POST" id="formNota" class="no-print">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {# ── Equipo quirúrgico ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-people me-2"></i>Equipo quirúrgico</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="fecha_elaboracion" class="form-control"
+                 value="{{ nota.fecha_elaboracion.strftime('%Y-%m-%dT%H:%M') if nota and nota.fecha_elaboracion else fecha_default }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Cirujano responsable</label>
+          <input type="text" name="nombre_medico" class="form-control"
+                 value="{{ nota.nombre_medico if nota and nota.nombre_medico else nombre_medico_default }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Anestesiólogo</label>
+          <input type="text" name="nombre_anestesiologo" class="form-control"
+                 value="{{ nota.nombre_anestesiologo if nota else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Instrumentista</label>
+          <input type="text" name="nombre_instrumentista" class="form-control"
+                 value="{{ nota.nombre_instrumentista if nota else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Ayudante</label>
+          <input type="text" name="nombre_ayudante" class="form-control"
+                 value="{{ nota.nombre_ayudante if nota else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Circulante</label>
+          <input type="text" name="nombre_circulante" class="form-control"
+                 value="{{ nota.nombre_circulante if nota else '' }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Duración</label>
+          <input type="text" name="duracion" class="form-control"
+                 value="{{ nota.duracion if nota else '' }}" placeholder="2h 30min">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Sangrado estimado</label>
+          <input type="text" name="sangrado_estimado" class="form-control"
+                 value="{{ nota.sangrado_estimado if nota else '' }}" placeholder="150 ml">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Diuresis</label>
+          <input type="text" name="diuresis" class="form-control"
+                 value="{{ nota.diuresis if nota else '' }}" placeholder="300 ml">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Diagnósticos ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-clipboard2-pulse me-2"></i>Diagnósticos</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Diagnóstico preoperatorio</label>
+          <textarea name="diagnostico_preop" class="form-control" rows="2">{{ nota.diagnostico_preop if nota and nota.diagnostico_preop else diagnostico_default }}</textarea>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Diagnóstico postoperatorio</label>
+          <textarea name="diagnostico_postop" class="form-control" rows="2"
+                    placeholder="Diagnóstico definitivo tras la cirugía">{{ nota.diagnostico_postop if nota else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Procedimiento ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-scissors me-2"></i>Procedimiento</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label fw-semibold">Operación realizada</label>
+          <textarea name="operacion_realizada" class="form-control" rows="2"
+                    placeholder="Nombre completo del procedimiento realizado">{{ nota.operacion_realizada if nota else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Técnica quirúrgica</label>
+          <textarea name="tecnica_quirurgica" class="form-control" rows="4"
+                    placeholder="Descripción de la técnica empleada, paso a paso">{{ nota.tecnica_quirurgica if nota else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Hallazgos transoperatorios</label>
+          <textarea name="hallazgos" class="form-control" rows="3"
+                    placeholder="Hallazgos anatómicos y patológicos encontrados durante la cirugía">{{ nota.hallazgos if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Fluidos administrados</label>
+          <textarea name="fluidos_administrados" class="form-control" rows="2"
+                    placeholder="Tipo y volumen de soluciones IV">{{ nota.fluidos_administrados if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Transfusiones</label>
+          <input type="text" name="transfusiones" class="form-control"
+                 value="{{ nota.transfusiones if nota else '' }}"
+                 placeholder="Ninguna / CE 1U...">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Gasas, compresas e instrumental</label>
+          <input type="text" name="reporte_gasas" class="form-control"
+                 value="{{ nota.reporte_gasas if nota else '' }}"
+                 placeholder="Completo / Incompleto">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Incidentes y accidentes</label>
+          <textarea name="incidentes_accidentes" class="form-control" rows="2"
+                    placeholder="Ninguno / Descripción">{{ nota.incidentes_accidentes if nota else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Resultados de servicios auxiliares diagnósticos transoperatorios</label>
+          <textarea name="servicios_aux_transop" class="form-control" rows="2"
+                    placeholder="Biopsia por congelación, ultrasonido transoperatorio, etc.">{{ nota.servicios_aux_transop if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Complicaciones transoperatorias</label>
+          <textarea name="complicaciones" class="form-control" rows="2"
+                    placeholder="Ninguna / Descripción">{{ nota.complicaciones if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Piezas y biopsias quirúrgicas</label>
+          <input type="text" name="muestra_biopsica" class="form-control"
+                 value="{{ nota.muestra_biopsica if nota else '' }}"
+                 placeholder="No / Sí: descripción">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Estado y plan post-quirúrgico ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-activity me-2"></i>Estado y plan post-quirúrgico</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label fw-semibold">Estado post-quirúrgico</label>
+          <textarea name="estado_postquirurgico" class="form-control" rows="2"
+                    placeholder="Condición del paciente al terminar: consciente, estable, signos vitales...">{{ nota.estado_postquirurgico if nota else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Plan de manejo y tratamiento post-operatorio inmediato</label>
+          <textarea name="plan_postquirurgico" class="form-control" rows="3"
+                    placeholder="Indicaciones: analgesia, antibiótico, dieta, cuidados de herida, seguimiento...">{{ nota.plan_postquirurgico if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">Pronóstico</label>
+          <input type="text" name="pronostico" class="form-control"
+                 value="{{ nota.pronostico if nota else '' }}"
+                 placeholder="Favorable / Reservado / Grave">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2 mb-4">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary">Cancelar</a>
+    {% if not (nota and nota.firmado) and puede_editar %}
+    <button type="submit" class="btn btn-brand px-5">
+      <i class="bi bi-floppy me-1"></i>Guardar
+    </button>
+    {% elif not puede_editar %}
+    <span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura</span>
+    {% endif %}
+  </div>
+</form>
+
+{% if nota and nota.firmado %}
+<script>
+  document.querySelectorAll('#formNota input, #formNota textarea, #formNota select')
+    .forEach(el => el.setAttribute('disabled', true));
+</script>
+{% endif %}
+{{ firma_modal() }}
+
+{# ── Impresión ──────────────────────────────────────────────────────────── #}
+{% if nota %}
+<div class="print-area">
+  <div class="text-center mb-4 pb-3 border-bottom">
+    <h5 class="fw-bold mb-0 text-uppercase">{{ hms_org_name }}</h5>
+    <p class="small mb-0">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <h6 class="fw-bold text-uppercase mt-2 mb-0">Nota Post-Quirúrgica</h6>
+    <p class="font-monospace small text-muted mt-1 mb-0">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+
+  {% macro fila(label, valor) %}
+  <tr><td style="width:35%; font-weight:600; padding:3px 6px; border:1px solid #ccc;">{{ label }}</td>
+      <td style="padding:3px 6px; border:1px solid #ccc; white-space:pre-wrap;">{{ valor or '—' }}</td></tr>
+  {% endmacro %}
+
+  <table style="width:100%; border-collapse:collapse; margin-bottom:6pt;">
+    <tr>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:25%;"><b>Fecha</b><br>{{ nota.fecha_elaboracion.strftime('%d/%m/%Y %H:%M') if nota.fecha_elaboracion else '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:25%;"><b>Duración</b><br>{{ nota.duracion or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Sangrado</b><br>{{ nota.sangrado_estimado or '—' }}</td>
+    </tr>
+  </table>
+
+  <table style="width:100%; border-collapse:collapse; margin-bottom:6pt;">
+    <tr>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:50%;"><b>Cirujano:</b> {{ nota.nombre_medico or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Anestesiólogo:</b> {{ nota.nombre_anestesiologo or '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Instrumentista:</b> {{ nota.nombre_instrumentista or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Ayudante:</b> {{ nota.nombre_ayudante or '—' }}</td>
+    </tr>
+  </table>
+
+  <table style="width:100%; border-collapse:collapse;">
+    {{ fila('Diagnóstico preoperatorio', nota.diagnostico_preop) }}
+    {{ fila('Diagnóstico postoperatorio', nota.diagnostico_postop) }}
+    {{ fila('Operación realizada', nota.operacion_realizada) }}
+    {{ fila('Técnica quirúrgica', nota.tecnica_quirurgica) }}
+    {{ fila('Hallazgos transoperatorios', nota.hallazgos) }}
+    {{ fila('Fluidos administrados', nota.fluidos_administrados) }}
+    {{ fila('Complicaciones', nota.complicaciones) }}
+    {{ fila('Muestra biópsica', nota.muestra_biopsica) }}
+    {{ fila('Estado post-quirúrgico', nota.estado_postquirurgico) }}
+    {{ fila('Plan post-quirúrgico', nota.plan_postquirurgico) }}
+  </table>
+
+  <div class="row mt-4 gx-4">
+    <div class="col-5 offset-7 text-center">
+      <div class="border-top pt-2 mt-4">
+        <p class="mb-0 small fw-semibold">{{ nota.nombre_medico or nombre_medico_default }}</p>
+        <p class="mb-0 small text-muted">Nombre, firma y sello del médico</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.doc-text p, .doc-text li { text-align: justify; line-height: 1.65; margin-bottom: 0.5rem; }
+.doc-section-title { font-weight: 700; text-transform: uppercase; font-size: 9pt; margin-bottom: 0.2rem; }
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { display: block !important; padding: 0; margin: 0; }
+  body { font-size: 9pt; }
+  .print-area .mb-4 { margin-bottom: 0.4rem !important; }
+  .print-area .pb-3 { padding-bottom: 0.2rem !important; }
+  .print-area .mt-4 { margin-top: 0.6rem !important; }
+  @page { margin: 1.1cm; size: letter; }
+}
+.print-area { display: none; }
+</style>
+{% endblock %}

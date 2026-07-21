@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Registro — Calibración de Equipos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-sliders me-2 text-primary"></i>Registro de Calibración</h4>
+    <small class="text-muted">Calibración de equipos médicos e instrumentos</small>
+  </div>
+  <a href="{{ url_for('ctrl_bitacoras.calibracion_hub') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Calibración
+  </a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" id="formCal">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha <span class="text-danger">*</span></label>
+          <input type="date" name="fecha" class="form-control" value="{{ hoy }}" required>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Equipo <span class="text-danger">*</span></label>
+          <input type="text" name="equipo" class="form-control" maxlength="200" required
+                 placeholder="Nombre del equipo (termómetro, balanza, esfigmomanómetro…)">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Número de serie</label>
+          <input type="text" name="numero_serie" class="form-control" maxlength="100"
+                 placeholder="S/N del equipo">
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Empresa calibradora</label>
+          <input type="text" name="empresa" class="form-control" maxlength="150"
+                 placeholder="Nombre de la empresa que realizó la calibración">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Resultado</label>
+          <select name="resultado" class="form-select">
+            <option value="">— Seleccionar —</option>
+            <option value="conforme">Conforme</option>
+            <option value="ajustado">Ajustado</option>
+            <option value="no_conforme">No conforme</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">No. de certificado</label>
+          <input type="text" name="certificado_num" class="form-control" maxlength="100"
+                 placeholder="Número del certificado">
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Próxima calibración</label>
+          <input type="date" name="proxima_cal" class="form-control">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Observaciones</label>
+        <textarea name="observaciones" class="form-control" rows="3"
+                  placeholder="Condiciones del equipo, ajustes realizados, observaciones del técnico…"></textarea>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.calibracion_hub') }}" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" id="btnGuardar" class="btn btn-primary">
+          <i class="bi bi-save"></i> Guardar registro
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.getElementById('formCal').addEventListener('submit', function() {
+  const btn = document.getElementById('btnGuardar');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...'; }
+});
+</script>
+{% endblock %}

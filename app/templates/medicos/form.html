@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-start flex-wrap gap-2">
+  <div>
+    <a href="{{ url_for('medicos.list_medicos') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>Médicos
+    </a>
+    <h2 class="fw-bold mt-2" style="color: var(--brand-gray);">
+      <i class="bi bi-person-badge me-2" style="color: var(--brand-blue);"></i>{{ title }}
+    </h2>
+  </div>
+  {% if medico is defined and (
+       current_user.has_permission('view_medicos_documental_all')
+       or (current_user.medico_perfil and current_user.medico_perfil.id == medico.id)
+     ) %}
+  <a href="{{ url_for('medicos_documental.index', medico_id=medico.id) }}"
+     class="btn btn-brand btn-lg shadow-sm fw-semibold align-self-center px-4">
+    <i class="bi bi-folder2-open me-2"></i>Expediente
+  </a>
+  {% endif %}
+</div>
+
+{% if medico is not defined %}
+<div class="alert alert-info d-flex gap-2 align-items-center mb-4">
+  <i class="bi bi-person-check-fill"></i>
+  <div>Al registrar al médico se creará automáticamente una cuenta de acceso al sistema. Las credenciales se mostrarán una sola vez.</div>
+</div>
+{% endif %}
+
+<form method="POST" enctype="multipart/form-data">
+  {{ form.hidden_tag() }}
+  <input type="hidden" name="_pendiente_id" value="{{ pendiente_id or '' }}">
+
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-person me-2"></i>Datos personales</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.nombre.label.text }} <span class="text-danger">*</span></label>
+          {{ form.nombre(class="form-control" + (" is-invalid" if form.nombre.errors else "")) }}
+          {% for e in form.nombre.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.apellido_paterno.label.text }} <span class="text-danger">*</span></label>
+          {{ form.apellido_paterno(class="form-control" + (" is-invalid" if form.apellido_paterno.errors else "")) }}
+          {% for e in form.apellido_paterno.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.apellido_materno.label.text }}</label>
+          {{ form.apellido_materno(class="form-control") }}
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">{{ form.email.label.text }}</label>
+          {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="doctor@correo.com") }}
+          {% for e in form.email.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ─── Bloque Contactos (móviles, WhatsApp, asistentes) ─────────────── #}
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-telephone me-2"></i>Contactos</span>
+      <small class="text-muted">Móvil, WhatsApp, asistente, consultorio… Marca uno como <i class="bi bi-star-fill text-warning"></i> principal.</small>
+    </div>
+    <div class="card-body">
+      <div id="contactos-container">
+        {% set contactos_existentes = medico.contactos if medico is defined and medico.contactos else [None] %}
+        {% for c in contactos_existentes %}
+        <div class="contacto-row row g-2 align-items-center mb-2">
+          <div class="col-md-2">
+            <select name="contactos-{{ loop.index0 }}-tipo" class="form-select contacto-tipo">
+              <option value="movil"       {% if c and c.tipo=='movil' %}selected{% endif %}>Móvil</option>
+              <option value="whatsapp"    {% if c and c.tipo=='whatsapp' %}selected{% endif %}>WhatsApp</option>
+              <option value="casa"        {% if c and c.tipo=='casa' %}selected{% endif %}>Casa</option>
+              <option value="consultorio" {% if c and c.tipo=='consultorio' %}selected{% endif %}>Consultorio</option>
+              <option value="asistente"   {% if c and c.tipo=='asistente' %}selected{% endif %}>Asistente</option>
+              <option value="correo"      {% if c and c.tipo=='correo' %}selected{% endif %}>Correo</option>
+              <option value="otro"        {% if c and c.tipo=='otro' %}selected{% endif %}>Otro</option>
+            </select>
+          </div>
+          <div class="col-md-2 contacto-nombre-col {% if not c or c.tipo!='asistente' %}d-none{% endif %}">
+            <input type="text" name="contactos-{{ loop.index0 }}-nombre"
+                   class="form-control" placeholder="Nombre asistente"
+                   value="{{ (c.nombre if c else '') or '' }}">
+          </div>
+          <div class="col-md-4">
+            <input type="text" name="contactos-{{ loop.index0 }}-valor"
+                   class="form-control" placeholder="+52 33 1234 5678"
+                   value="{{ c.valor if c else '' }}">
+          </div>
+          <div class="col-md-2">
+            <input type="text" name="contactos-{{ loop.index0 }}-notas"
+                   class="form-control" placeholder="Notas (opc.)"
+                   value="{{ (c.notas if c else '') or '' }}">
+          </div>
+          <div class="col-md-1 text-center">
+            <input type="radio" class="form-check-input contacto-principal-radio"
+                   name="contacto-principal-radio"
+                   {% if c and c.principal %}checked{% endif %}
+                   title="Marcar como principal">
+            <input type="hidden" name="contactos-{{ loop.index0 }}-principal"
+                   value="{% if c and c.principal %}on{% endif %}">
+          </div>
+          <div class="col-md-1 text-end">
+            <button type="button" class="btn btn-outline-danger btn-sm remover-contacto-btn" title="Quitar">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="button" id="agregar-contacto-btn" class="btn btn-sm btn-outline-primary mt-2">
+        <i class="bi bi-plus-circle me-1"></i>Agregar contacto
+      </button>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-mortarboard me-2"></i>Datos profesionales</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.cedula_profesional.label.text }}</label>
+          {{ form.cedula_profesional(class="form-control font-monospace", placeholder="Ej. 12345678") }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.especialidad.label.text }}</label>
+          {{ form.especialidad(class="form-select", id="sel-especialidad") }}
+          <div class="form-text">
+            Si sabes que es especialista, selecciona la especialidad aunque todavía no tengas su cédula.
+            Esto activa los documentos de especialidad en el expediente.
+          </div>
+          {# Campo para especialidad personalizada #}
+          <input type="text" name="otra_especialidad" id="otra-especialidad"
+                 class="form-control mt-2 d-none"
+                 placeholder="Escribe la especialidad..."
+                 value="">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">{{ form.cedula_especialidad.label.text }}</label>
+          {{ form.cedula_especialidad(class="form-control font-monospace", placeholder="Ej. 98765432") }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ form.sub_especialidad.label.text }}</label>
+          {{ form.sub_especialidad(class="form-control", placeholder="Ej. Cirugía de mínima invasión") }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.universidad_pregrado.label.text }}</label>
+          {{ form.universidad_pregrado(class="form-control", placeholder="Ej. Universidad de Guadalajara") }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.universidad_especialidad.label.text }}</label>
+          {{ form.universidad_especialidad(class="form-control", placeholder="Ej. IMSS / Hospital Civil") }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sitio web -->
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-globe me-2"></i>Sitio web público</div>
+    <div class="card-body">
+      <div class="row g-3 align-items-start">
+
+        <!-- Foto profesional -->
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">{{ form.foto_profesional.label.text }}</label>
+          <div class="d-flex gap-3 align-items-start">
+            {% if medico is defined and medico.foto_profesional %}
+            <img id="foto-preview"
+                 src="{{ url_for('static', filename='uploads/medicos/' ~ medico.foto_profesional) }}"
+                 alt="Foto actual"
+                 style="width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #dee2e6;">
+            {% else %}
+            <div id="foto-preview-placeholder"
+                 style="width:96px;height:72px;background:#f0f4f8;border-radius:8px;border:1px solid #dee2e6;
+                        display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:1.5rem;">
+              <i class="bi bi-person-bounding-box"></i>
+            </div>
+            {% endif %}
+            <div class="flex-grow-1">
+              {{ form.foto_profesional(class="form-control", id="foto-input",
+                 accept="image/jpeg,image/png,image/webp") }}
+              <div class="form-text">JPG/PNG/WebP · proporción 4:3 (ej. 800×600 px)</div>
+              {% for e in form.foto_profesional.errors %}
+                <div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Activo aseguradora -->
+        <div class="col-md-5 d-flex align-items-center" style="margin-top:2rem;">
+          <div class="form-check form-switch">
+            {{ form.activo_aseguradora(class="form-check-input", role="switch",
+               style="width:3em;height:1.5em;") }}
+            <label class="form-check-label ms-2 fw-semibold" for="{{ form.activo_aseguradora.id }}">
+              {{ form.activo_aseguradora.label.text }}
+            </label>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-3 justify-content-end">
+    <a href="{{ url_for('medicos.list_medicos') }}" class="btn btn-outline-secondary btn-lg">Cancelar</a>
+    <button type="submit" class="btn btn-brand btn-lg px-5">
+      <i class="bi bi-check-lg me-2"></i>
+      {% if medico is defined %}Guardar cambios{% else %}Registrar médico{% endif %}
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const sel   = document.getElementById('sel-especialidad');
+  const otras = document.getElementById('otra-especialidad');
+
+  function toggle() {
+    const esOtra = sel.value === '__otra__';
+    otras.classList.toggle('d-none', !esOtra);
+    if (esOtra) otras.focus();
+  }
+
+  sel.addEventListener('change', toggle);
+
+  // En modo edición: si la especialidad guardada no está en la lista, mostrar campo libre
+  {% if medico is defined and medico.especialidad %}
+  const opciones = [...sel.options].map(o => o.value);
+  if (!opciones.includes('{{ medico.especialidad | e }}')) {
+    sel.value = '__otra__';
+    otras.value = '{{ medico.especialidad | e }}';
+    otras.classList.remove('d-none');
+  }
+  {% endif %}
+
+  toggle();
+})();
+
+// Preview foto
+document.getElementById('foto-input').addEventListener('change', function () {
+  const file = this.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    // Reemplazar placeholder o imagen existente
+    const existing = document.getElementById('foto-preview')
+                  || document.getElementById('foto-preview-placeholder');
+    if (existing) {
+      const img = document.createElement('img');
+      img.id = 'foto-preview';
+      img.style = 'width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #dee2e6;';
+      img.src = e.target.result;
+      existing.replaceWith(img);
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// ───── Contactos: agregar / quitar / marcar principal ─────
+(function () {
+  const TIPOS_HTML = `
+    <option value="movil">Móvil</option>
+    <option value="whatsapp">WhatsApp</option>
+    <option value="casa">Casa</option>
+    <option value="consultorio">Consultorio</option>
+    <option value="asistente">Asistente</option>
+    <option value="correo">Correo</option>
+    <option value="otro">Otro</option>`;
+
+  function siguienteIdx() {
+    return document.querySelectorAll('#contactos-container .contacto-row').length;
+  }
+
+  function nuevoRow(idx) {
+    const div = document.createElement('div');
+    div.className = 'contacto-row row g-2 align-items-center mb-2';
+    div.innerHTML = `
+      <div class="col-md-2">
+        <select name="contactos-${idx}-tipo" class="form-select contacto-tipo">${TIPOS_HTML}</select>
+      </div>
+      <div class="col-md-2 contacto-nombre-col d-none">
+        <input type="text" name="contactos-${idx}-nombre" class="form-control" placeholder="Nombre asistente">
+      </div>
+      <div class="col-md-4">
+        <input type="text" name="contactos-${idx}-valor" class="form-control" placeholder="+52 33 1234 5678">
+      </div>
+      <div class="col-md-2">
+        <input type="text" name="contactos-${idx}-notas" class="form-control" placeholder="Notas (opc.)">
+      </div>
+      <div class="col-md-1 text-center">
+        <input type="radio" class="form-check-input contacto-principal-radio" name="contacto-principal-radio" title="Marcar como principal">
+        <input type="hidden" name="contactos-${idx}-principal" value="">
+      </div>
+      <div class="col-md-1 text-end">
+        <button type="button" class="btn btn-outline-danger btn-sm remover-contacto-btn" title="Quitar">
+          <i class="bi bi-trash"></i>
+        </button>
+      </div>`;
+    return div;
+  }
+
+  function toggleAsistenteCol(row) {
+    const sel = row.querySelector('.contacto-tipo');
+    const col = row.querySelector('.contacto-nombre-col');
+    if (!sel || !col) return;
+    col.classList.toggle('d-none', sel.value !== 'asistente');
+  }
+
+  function actualizarHiddenPrincipal() {
+    document.querySelectorAll('#contactos-container input[name$="-principal"][type="hidden"]')
+      .forEach(h => h.value = '');
+    const radioCheck = document.querySelector('#contactos-container input.contacto-principal-radio:checked');
+    if (radioCheck) {
+      const row = radioCheck.closest('.contacto-row');
+      const hidden = row.querySelector('input[type="hidden"][name$="-principal"]');
+      if (hidden) hidden.value = 'on';
+    }
+  }
+
+  document.getElementById('agregar-contacto-btn').addEventListener('click', () => {
+    const container = document.getElementById('contactos-container');
+    container.appendChild(nuevoRow(siguienteIdx()));
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('.contacto-tipo')) {
+      toggleAsistenteCol(e.target.closest('.contacto-row'));
+    }
+    if (e.target.matches('.contacto-principal-radio')) {
+      actualizarHiddenPrincipal();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.remover-contacto-btn')) {
+      e.target.closest('.contacto-row').remove();
+      actualizarHiddenPrincipal();
+    }
+  });
+
+  const formEl = document.querySelector('form[method="POST"]');
+  if (formEl) formEl.addEventListener('submit', actualizarHiddenPrincipal);
+})();
+</script>
+{% endblock %}

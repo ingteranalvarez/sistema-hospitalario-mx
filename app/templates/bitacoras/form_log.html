@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}{{ bitacora.nombre }} — Nuevo registro{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+/* Stepper de cantidad — optimizado para iPad */
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 52px;
+}
+.qty-stepper button {
+  width: 52px;
+  height: 52px;
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+  border: 1.5px solid #ced4da;
+  background: #f8f9fa;
+  color: var(--brand-blue, #1a3a6b);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: background .1s;
+  flex-shrink: 0;
+}
+.qty-stepper button:active { background: #dee2e6; }
+.qty-stepper button.btn-minus { border-radius: 8px 0 0 8px; border-right: none; }
+.qty-stepper button.btn-plus  { border-radius: 0 8px 8px 0; border-left: none; }
+.qty-stepper input {
+  width: 64px;
+  height: 52px;
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 600;
+  border: 1.5px solid #ced4da;
+  border-radius: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.qty-stepper input::-webkit-outer-spin-button,
+.qty-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.qty-stepper input:focus {
+  outline: none;
+  border-color: var(--brand-blue, #1a3a6b);
+  box-shadow: 0 0 0 2px rgba(26,58,107,.15);
+  z-index: 1;
+  position: relative;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-clipboard-plus me-2" style="color: var(--brand-blue);"></i>{{ bitacora.nombre }}
+    </h2>
+    <small class="text-muted">{{ bitacora.clave }} · Nuevo registro</small>
+  </div>
+  <a href="{{ url_for('bitacoras.detalle', bitacora_id=bitacora.id) }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Cancelar
+  </a>
+</div>
+
+{% if bitacora.doble_firma %}
+<div class="alert alert-info d-flex gap-2 align-items-start mb-3">
+  <i class="bi bi-info-circle-fill mt-1"></i>
+  <div>Este registro requiere <strong>doble firma</strong>: la tuya y la de un supervisor/jefatura.
+  Después de guardar, quedará pendiente de supervisión.</div>
+</div>
+{% endif %}
+
+<form method="POST" id="form-bitacora" {% if tiene_fotos %}enctype="multipart/form-data"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="pin" id="pin-hidden">
+  <input type="hidden" name="duracion_segundos" id="duracion-seg">
+  {# Para log, la fecha del registro = fecha del evento principal #}
+  <input type="hidden" name="fecha" id="fecha-hidden">
+
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-pencil-square me-2"></i>Datos del registro</div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for col in columnas %}
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">{{ col.label }}</label>
+          {% if col.tipo_campo == 'date' %}
+            <input type="text" name="col_{{ col.id }}" id="date_{{ col.id }}"
+                   class="form-control flatpickr-date" autocomplete="off">
+          {% elif col.tipo_campo == 'time' %}
+            <input type="time" name="col_{{ col.id }}" class="form-control">
+          {% elif col.tipo_campo == 'select' %}
+            {% set opciones = col.opciones | fromjson if col.opciones else [] %}
+            <select name="col_{{ col.id }}" class="form-select">
+              <option value="">— Seleccionar —</option>
+              {% for opt in opciones %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          {% elif col.tipo_campo == 'number' %}
+            <div class="qty-stepper">
+              <button type="button" class="btn-minus" data-target="col_{{ col.id }}">−</button>
+              <input type="number" name="col_{{ col.id }}" id="col_{{ col.id }}"
+                     value="0" min="0" max="999" inputmode="numeric">
+              <button type="button" class="btn-plus" data-target="col_{{ col.id }}">+</button>
+            </div>
+          {% elif col.tipo_campo == 'foto' %}
+            <input type="file" name="col_{{ col.id }}" class="form-control"
+                   accept="image/*" capture="environment">
+            <small class="text-muted">Toma una foto o selecciona una imagen.</small>
+          {% else %}
+            <input type="text" name="col_{{ col.id }}" class="form-control">
+          {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">Observaciones <span class="text-muted fw-normal">(opcional)</span></label>
+          <input type="text" name="observaciones" class="form-control"
+                 placeholder="Notas adicionales...">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end">
+    <button type="button" class="btn btn-brand px-4" id="btn-firmar">
+      <i class="bi bi-pen me-2"></i>Guardar y Firmar con PIN
+    </button>
+  </div>
+</form>
+
+<!-- Modal PIN -->
+<div class="modal fade" id="modalPin" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title"><i class="bi bi-shield-lock me-2"></i>Confirmar con PIN</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Ingresa tu PIN de firma</label>
+        <input type="password" id="pin-input" class="form-control form-control-lg text-center"
+               maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="••••" autocomplete="off">
+        <div class="invalid-feedback">PIN incorrecto o inválido.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-brand" id="btn-confirmar-pin">Firmar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+<script>
+// Inicializar flatpickr en los campos de fecha
+document.querySelectorAll('.flatpickr-date').forEach(el => {
+  flatpickr(el, { dateFormat: 'd/m/Y', locale: 'es', allowInput: true });
+});
+
+const modal = new bootstrap.Modal(document.getElementById('modalPin'));
+
+document.getElementById('btn-firmar').addEventListener('click', function () {
+  // La fecha del registro = hoy (para logs el campo "día" ya lo captura)
+  const today = new Date();
+  const dd = String(today.getDate()).padStart(2,'0');
+  const mm = String(today.getMonth()+1).padStart(2,'0');
+  const yyyy = today.getFullYear();
+  document.getElementById('fecha-hidden').value = `${dd}/${mm}/${yyyy}`;
+
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-input').classList.remove('is-invalid');
+  modal.show();
+  setTimeout(() => document.getElementById('pin-input').focus(), 400);
+});
+
+document.getElementById('btn-confirmar-pin').addEventListener('click', function () {
+  const pin = document.getElementById('pin-input').value.trim();
+  if (pin.length < 4) {
+    document.getElementById('pin-input').classList.add('is-invalid');
+    return;
+  }
+  document.getElementById('pin-hidden').value = pin;
+  document.getElementById('duracion-seg').value = Math.round((Date.now() - _t0) / 1000);
+  modal.hide();
+  document.getElementById('form-bitacora').submit();
+});
+
+document.getElementById('pin-input').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') document.getElementById('btn-confirmar-pin').click();
+});
+
+// Steppers de cantidad
+document.querySelectorAll('.qty-stepper button').forEach(btn => {
+  btn.addEventListener('click', function () {
+    const input = document.getElementById(this.dataset.target);
+    let val = parseInt(input.value) || 0;
+    if (this.classList.contains('btn-plus'))  val = Math.min(val + 1, 999);
+    if (this.classList.contains('btn-minus')) val = Math.max(val - 1, 0);
+    input.value = val;
+  });
+});
+</script>
+<script>const _t0 = Date.now();</script>
+{% endblock %}

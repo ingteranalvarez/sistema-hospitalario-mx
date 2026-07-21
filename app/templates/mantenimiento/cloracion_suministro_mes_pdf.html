@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>MNT-PR-001-01 — Suministro de Cloro {{ nombre_mes }} {{ anio }}</title>
+  <style>
+    @page {
+      size: letter landscape;
+      margin: 1cm 1.5cm 2cm 1.5cm;
+      @bottom-left {
+        content: "MNT-PR-001-01-Rev.02  ·  Procedimiento MNT-PR-001-00-Rev.03";
+        font-family: Arial, sans-serif; font-size: 6.5pt; color: #888;
+      }
+      @bottom-right {
+        content: "{{ hms_org_name }}  ·  Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 6.5pt; color: #888;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #1a1a1a; }
+
+    .header { border-bottom: 2px solid #1a3a6b; padding-bottom: 5pt; margin-bottom: 8pt;
+              display: flex; justify-content: space-between; align-items: flex-end; }
+    .header-left .code { font-size: 7pt; color: #1a3a6b; font-weight: bold; }
+    .header-left h1 { font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 2pt 0 1pt; }
+    .header-left .sub { font-size: 7pt; color: #555; }
+    .header-right { text-align: right; font-size: 8pt; }
+    .header-right .mes { font-size: 13pt; font-weight: bold; color: #1a3a6b; }
+
+    .nota { font-size: 7pt; color: #666; font-style: italic; margin-bottom: 8pt; }
+
+    table { width: 100%; border-collapse: collapse; }
+    thead th { background: #1a3a6b; color: #fff; font-size: 7.5pt; padding: 4pt 5pt;
+               text-align: center; border: 1px solid #1a3a6b; }
+    thead th.left { text-align: left; }
+    thead th.grupo { background: #2d5aa0; font-size: 7pt; letter-spacing: 0.3pt; }
+    tbody td { border: 1px solid #ccc; padding: 4pt 5pt; font-size: 8pt;
+               text-align: center; vertical-align: middle; }
+    tbody td.sem { font-weight: bold; color: #1a3a6b; }
+    tbody td.fecha { font-size: 7.5pt; color: #444; }
+    tbody td.resp { font-size: 7pt; color: #555; text-align: left; }
+    tbody td.cant { font-size: 9pt; font-weight: bold; }
+    tbody td.vacio { color: #bbb; font-size: 7pt; }
+    tbody tr:nth-child(even) { background: #f7f9ff; }
+
+    .firma-block { margin-top: 20pt; display: flex; justify-content: space-around; }
+    .firma-celda { text-align: center; width: 32%; }
+    .firma-linea { border-top: 1px solid #333; padding-top: 3pt; margin-top: 25pt; }
+    .firma-nombre { font-size: 8pt; font-weight: bold; }
+    .firma-label { font-size: 7pt; color: #666; margin-top: 1pt; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="code">MNT-PR-001-01-Rev.02  |  Control de Cloración de Agua</div>
+    <h1>Registro de suministro de cloro</h1>
+    <div class="sub">{{ hms_org_name }} — {{ hms_org_legal_name }} — Guadalajara, Jalisco</div>
+  </div>
+  <div class="header-right">
+    <div class="mes">{{ nombre_mes }} {{ anio }}</div>
+    <div style="font-size:7.5pt; color:#555;">{{ registros|length }} semana{{ 's' if registros|length != 1 }} registrada{{ 's' if registros|length != 1 }}</div>
+  </div>
+</div>
+
+<p class="nota">Pastillas de cloro 1" (90% tricloroisocianúrico) — dosis: 1 pastilla por cada 1,000 L. Capacidad estándar de cada contenedor: 1,000 L.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th class="left" rowspan="2" style="width:7%">Semana</th>
+      <th class="left" rowspan="2" style="width:9%">Fecha</th>
+      <th colspan="2" class="grupo">Sistema #1</th>
+      <th colspan="3" class="grupo">Sistema #2</th>
+      <th colspan="2" class="grupo">Sistema #3</th>
+      <th class="left" rowspan="2" style="width:16%">Realizado por</th>
+    </tr>
+    <tr>
+      <th style="width:8%">Algibe 1</th>
+      <th style="width:8%">Tinaco 1</th>
+      <th style="width:8%">Algibe 2</th>
+      <th style="width:8%">Tinaco 2</th>
+      <th style="width:8%">Tinaco 3</th>
+      <th style="width:8%">Tinaco 4</th>
+      <th style="width:8%">Tinaco 5</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in registros %}
+    <tr>
+      <td class="sem">{{ r.semana }}</td>
+      <td class="fecha">{{ r.fecha_registro.strftime('%d/%m/%Y') }}</td>
+      <td class="cant">{{ r.s1_algibe1 | int if r.s1_algibe1 is not none else '—' }}</td>
+      <td class="cant">{{ r.s1_tinaco1 | int if r.s1_tinaco1 is not none else '—' }}</td>
+      <td class="cant">{{ r.s2_algibe2 | int if r.s2_algibe2 is not none else '—' }}</td>
+      <td class="cant">{{ r.s2_tinaco2 | int if r.s2_tinaco2 is not none else '—' }}</td>
+      <td class="cant">{{ r.s2_tinaco3 | int if r.s2_tinaco3 is not none else '—' }}</td>
+      <td class="cant">{{ r.s3_tinaco4 | int if r.s3_tinaco4 is not none else '—' }}</td>
+      <td class="cant">{{ r.s3_tinaco5 | int if r.s3_tinaco5 is not none else '—' }}</td>
+      <td class="resp">{{ r.realizado_por.nombre_completo if r.realizado_por else '—' }}</td>
+    </tr>
+    {% endfor %}
+    {# Filas vacías hasta completar 5 #}
+    {% for i in range(registros|length, 5) %}
+    <tr>
+      <td class="vacio"></td>
+      <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="firma-block">
+  <div class="firma-celda">
+    <div class="firma-linea">
+      <div class="firma-nombre">
+        {% set ultimo = registros[-1] if registros else None %}
+        {{ ultimo.realizado_por.nombre_completo if ultimo and ultimo.realizado_por else '' }}
+      </div>
+      <div class="firma-label">Nombre y firma — Responsable de cloración</div>
+    </div>
+  </div>
+  <div class="firma-celda">
+    <div class="firma-linea">
+      <div class="firma-nombre">{{ rs_mes.nombre_completo if rs_mes else '' }}</div>
+      <div class="firma-label">Nombre y firma — Responsable Sanitario</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

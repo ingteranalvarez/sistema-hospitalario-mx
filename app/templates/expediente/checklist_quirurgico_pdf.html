@@ -1,0 +1,153 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Autorización de Marcaje Quirúrgico{% endblock %}
+{% block doc_tipo %}Autorización del Marcaje Quirúrgico{% endblock %}
+{% block doc_name_footer %}Checklist Quirúrgico{% endblock %}
+
+{% block extra_styles %}
+.chk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  margin-bottom: 4pt;
+}
+.chk-table td {
+  border: 1px solid #000;
+  padding: 2pt 4pt;
+  vertical-align: middle;
+}
+.chk-table .item-col { width: 65%; }
+.chk-table .val-col  { width: 20%; text-align: center; font-weight: bold; }
+.phase-header {
+  font-size: 8pt;
+  font-weight: bold;
+  background: #dde8f5;
+  padding: 2pt 4pt;
+  margin: 6pt 0 0;
+  border: 1px solid #bbb;
+}
+.meta-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-bottom: 8pt; }
+.meta-table td { border: 1px solid #bbb; padding: 3pt 6pt; }
+{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>F. nac.:</b> {{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+    <td><b>Edad:</b> {{ patient.edad or '—' }}</td>
+  </tr>
+  <tr>
+    <td><b>Cirujano:</b> {{ cl.firma_cirujano or '—' }}</td>
+    <td><b>Anestesiólogo:</b> {{ cl.firma_anestesiologo or '—' }}</td>
+    <td><b>Expediente:</b> {{ expediente.numero }}</td>
+  </tr>
+  <tr>
+    <td><b>Hora inicio:</b> {{ cl.hora_inicio or '—' }}</td>
+    <td><b>Aplica marcaje:</b> {{ cl.aplica_marcaje or '—' }}</td>
+    <td><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% macro chk(label, valor) %}
+<tr>
+  <td class="item-col">{{ label }}</td>
+  <td class="val-col">{{ valor or '' }}</td>
+</tr>
+{% endmacro %}
+
+{% block content %}
+
+{# FASE 1 #}
+<div class="phase-header">
+  FASE 1 — ANTES DE LA INDUCCIÓN ANESTÉSICA
+  {% if cl.f1_fecha_hora %} &nbsp;&nbsp;({{ cl.f1_fecha_hora.strftime('%H:%M') }}){% endif %}
+</div>
+<table class="chk-table">
+  <thead><tr><th class="item-col" style="background:#eee;">Ítem</th><th class="val-col" style="background:#eee;">Verificación</th></tr></thead>
+  <tbody>
+    {{ chk('El paciente confirmó su identidad', cl.f1_paciente_identidad) }}
+    {{ chk('El paciente confirmó el sitio del procedimiento', cl.f1_paciente_sitio) }}
+    {{ chk('Cuenta con consentimiento informado', cl.f1_paciente_consentimiento) }}
+    {{ chk('Marcaje del sitio quirúrgico', cl.f1_marcaje_sitio) }}
+    {{ chk('Valoración pre-anestésica completa', cl.f1_valoracion_preanest) }}
+    {{ chk('Premedicación anestésica indicada', cl.f1_premedicacion) }}
+    {{ chk('Vía aérea difícil identificada', cl.f1_via_aerea_dificil) }}
+    {{ chk('Identifica alergias', cl.f1_identifica_alergias) }}
+    {{ chk('Riesgo de hemorragia >500 ml', cl.f1_riesgo_hemorragia) }}
+    {{ chk('Equipo electromédico funcionando', cl.f1_equipo_electromedico) }}
+    {{ chk('Recurso humano completo', cl.f1_recurso_humano) }}
+    {{ chk('Instrumental completo y estéril', cl.f1_instrumental_esteril) }}
+    {{ chk('Acceso IV, soluciones y hemoderivados (catéter: ' ~ (cl.f1_cateter_calibre or '—') ~ ')', cl.f1_acceso_iv) }}
+    {{ chk('¿Riesgo de enfermedad tromboembólica?', cl.f1_riesgo_tromboembolico) }}
+  </tbody>
+</table>
+<p style="font-size:8pt; margin:2pt 0 4pt;">Firma enfermería: {{ cl.f1_firma_enfermeria or '________________________________' }}</p>
+
+{# FASE 2 #}
+<div class="phase-header">
+  FASE 2 — TIEMPO FUERA (ANTES DE INCISIÓN)
+  {% if cl.f2_fecha_hora %} &nbsp;&nbsp;({{ cl.f2_fecha_hora.strftime('%H:%M') }}){% endif %}
+</div>
+<table class="chk-table">
+  <thead><tr><th class="item-col" style="background:#eee;">Ítem</th><th class="val-col" style="background:#eee;">Verificación</th></tr></thead>
+  <tbody>
+    {{ chk('Todos los miembros del equipo se han identificado', cl.f2_equipo_identificado) }}
+    {{ chk('Confirmación de identidad del paciente, sitio y procedimiento', cl.f2_paciente_confirmado) }}
+    {{ chk('Cirujano: pasos críticos / duración: ' ~ (cl.f2_duracion_prevista or '—') ~ ' / sangrado previsto: ' ~ (cl.f2_perdida_sangre_prevista or '—'), cl.f2_pasos_criticos) }}
+    {{ chk('Anestesiólogo: problema específico' ~ (': ' ~ cl.f2_problema_anestesia_detalle if cl.f2_problema_anestesia_detalle else ''), cl.f2_problema_anestesia) }}
+    {{ chk('Profilaxis antibiótica en últimos 60 min (' ~ (cl.f2_antibiotico_nombre or '') ~ ')', cl.f2_antibiotico) }}
+    {{ chk('Instrumental inicio/final: ' ~ (cl.f2_instrumental_inicio or '—') ~ '/' ~ (cl.f2_instrumental_final or '—') ~ '  |  Textil: ' ~ (cl.f2_textil_inicio or '—') ~ '/' ~ (cl.f2_textil_final or '—') ~ '  |  Punzocortantes: ' ~ (cl.f2_punzocortantes_inicio or '—') ~ '/' ~ (cl.f2_punzocortantes_final or '—'), 'Conteo') }}
+    {{ chk('Imágenes diagnósticas disponibles', cl.f2_imagenes_diagnosticas) }}
+  </tbody>
+</table>
+
+{# FASE 3 #}
+<div class="phase-header">
+  FASE 3 — ANTES DE QUE EL PACIENTE SALGA DEL QUIRÓFANO
+  {% if cl.f3_fecha_hora %} &nbsp;&nbsp;({{ cl.f3_fecha_hora.strftime('%H:%M') }}){% endif %}
+</div>
+<table class="chk-table">
+  <thead><tr><th class="item-col" style="background:#eee;">Ítem</th><th class="val-col" style="background:#eee;">Verificación</th></tr></thead>
+  <tbody>
+    {{ chk('Enfermería confirma el nombre del procedimiento realizado', cl.f3_procedimiento_confirmado) }}
+    {{ chk('Recuento completo: instrumental, textil y punzocortantes', cl.f3_recuento_completo) }}
+    {{ chk('Muestra de patología correctamente etiquetada' ~ (': ' ~ cl.f3_muestra_detalle if cl.f3_muestra_detalle else ''), cl.f3_muestra_patologia) }}
+    {{ chk('Problemas de funcionamiento de algún equipo' ~ (': ' ~ cl.f3_mal_funcionamiento_detalle if cl.f3_mal_funcionamiento_detalle else ''), cl.f3_mal_funcionamiento) }}
+    {{ chk('El equipo revisó los cuidados clave para recuperación', cl.f3_plan_recuperacion) }}
+  </tbody>
+</table>
+
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:25%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ cl.firma_cirujano or '&nbsp;' }}</div>
+        <div class="firma-label">Cirujano</div>
+      </div>
+    </div>
+    <div class="firma-cell" style="width:25%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ cl.firma_anestesiologo or '&nbsp;' }}</div>
+        <div class="firma-label">Anestesiólogo</div>
+      </div>
+    </div>
+    <div class="firma-cell" style="width:25%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ cl.firma_instrumentista or '&nbsp;' }}</div>
+        <div class="firma-label">Instrumentista</div>
+      </div>
+    </div>
+    <div class="firma-cell" style="width:25%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ cl.firma_circulante or '&nbsp;' }}</div>
+        <div class="firma-label">Enfermera circulante</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

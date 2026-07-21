@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Configurar PIN de Firma{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+  <div class="col-md-5">
+    <div class="card shadow-sm">
+      <div class="card-header">
+        <i class="bi bi-shield-lock me-2" style="color: var(--brand-blue);"></i>
+        <strong>PIN de Firma Electrónica</strong>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small mb-3">
+          El PIN de firma es <strong>independiente</strong> de tu contraseña de acceso.
+          Se usa exclusivamente para firmar documentos clínicos. Debe ser exactamente 4 dígitos numéricos.
+        </p>
+        <form method="POST" autocomplete="off">
+          {{ csrf_token() if csrf_token is defined }}
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">Nuevo PIN <span class="text-danger">*</span></label>
+            <input type="password" name="pin" class="form-control"
+                   inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+                   placeholder="••••" required>
+          </div>
+          <div class="mb-4">
+            <label class="form-label">Confirmar PIN <span class="text-danger">*</span></label>
+            <input type="password" name="confirm" class="form-control"
+                   inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+                   placeholder="••••" required>
+          </div>
+          <div class="d-grid">
+            <button type="submit" class="btn btn-brand">
+              <i class="bi bi-shield-check me-1"></i>Guardar PIN
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Reporte Plagas {{ reg.fecha.strftime('%d/%m/%Y') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-bug me-2 text-warning"></i>Reporte Quincenal de Control de Plagas</h4>
+    <small class="text-muted">MNT-PR-003-01 — {{ reg.fecha.strftime('%d/%m/%Y') }} —
+      {{ 'Primera' if reg.quincena == 1 else 'Segunda' }} quincena</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ctrl_bitacoras.fauna_pdf', fauna_id=reg.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-pdf me-1"></i>PDF</a>
+    <a href="{{ url_for('ctrl_bitacoras.fauna_hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Lista
+    </a>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body">
+    <div class="row g-3 mb-3">
+      <div class="col-sm-3">
+        <div class="small text-muted">Fecha</div>
+        <div class="fw-semibold">{{ reg.fecha.strftime('%d/%m/%Y') }}</div>
+      </div>
+      <div class="col-sm-3">
+        <div class="small text-muted">Quincena</div>
+        <div class="fw-semibold">{{ 'Primera (1–15)' if reg.quincena == 1 else 'Segunda (16–31)' }}</div>
+      </div>
+      <div class="col-sm-3">
+        <div class="small text-muted">Inspector</div>
+        <div class="fw-semibold">{{ reg.inspector.nombre_completo if reg.inspector else '—' }}</div>
+      </div>
+      <div class="col-sm-3">
+        <div class="small text-muted">Próxima inspección</div>
+        <div class="fw-semibold">{{ reg.proxima_inspeccion.strftime('%d/%m/%Y') if reg.proxima_inspeccion else '—' }}</div>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <div class="small text-muted fw-semibold mb-1">Hallazgos</div>
+      <div class="p-3 bg-light rounded" style="white-space:pre-wrap;">{{ reg.observaciones or '—' }}</div>
+    </div>
+
+    {% if reg.acciones_correctivas %}
+    <div class="mb-2">
+      <div class="small text-muted fw-semibold mb-1">Acciones correctivas</div>
+      <div class="p-3 bg-light rounded" style="white-space:pre-wrap;">{{ reg.acciones_correctivas }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ── Fotografías de evidencia ── #}
+{% set fotos = reg.fotos.all() %}
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-semibold"><i class="bi bi-camera me-2 text-warning"></i>Fotografías de evidencia ({{ fotos|length }})</span>
+    <button class="btn btn-sm btn-outline-secondary" type="button"
+            data-bs-toggle="collapse" data-bs-target="#fotoForm">
+      <i class="bi bi-plus-lg"></i> Agregar
+    </button>
+  </div>
+  <div class="card-body">
+    <div class="collapse mb-3" id="fotoForm">
+      <form method="POST" enctype="multipart/form-data"
+            action="{{ url_for('ctrl_bitacoras.fauna_foto', fauna_id=reg.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="descripcion" class="form-control form-control-sm mb-2"
+               maxlength="200" placeholder="Descripción (opcional) — ej. trampa cocina, evidencia en almacén">
+        <div class="input-group input-group-sm">
+          <input type="file" name="fotos" class="form-control"
+                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                 multiple capture="environment" required>
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-upload"></i> Subir
+          </button>
+        </div>
+        <div class="form-text">Se comprimen automáticamente sin perder calidad.</div>
+      </form>
+    </div>
+
+    {% if fotos %}
+    <div class="d-flex flex-wrap gap-3">
+      {% for foto in fotos %}
+      <div class="position-relative text-center">
+        <a href="{{ url_for('static', filename='uploads/fauna_nociva/' ~ foto.filename) }}"
+           target="_blank">
+          <img src="{{ url_for('static', filename='uploads/fauna_nociva/' ~ foto.filename) }}"
+               style="width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid #dee2e6;"
+               alt="evidencia fauna nociva">
+        </a>
+        {% if foto.descripcion %}
+        <div class="small text-muted mt-1" style="max-width:120px;">{{ foto.descripcion }}</div>
+        {% endif %}
+        <form method="POST" class="position-absolute top-0 end-0 m-1"
+              action="{{ url_for('ctrl_bitacoras.fauna_foto_eliminar', fauna_id=reg.id, foto_id=foto.id) }}"
+              onsubmit="return confirm('¿Eliminar esta foto?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger btn-sm py-0 px-1"
+                  title="Eliminar foto" style="line-height:1;">
+            <i class="bi bi-x"></i>
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted small text-center mb-0 py-2">Sin fotografías anexas.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    {% if reg.aprobado_rs %}
+    <div class="text-success fw-semibold">
+      <i class="bi bi-check-circle-fill me-1"></i>
+      Aprobado por {{ reg.aprobador_rs.nombre_completo if reg.aprobador_rs else '—' }}
+      {% if reg.aprobacion_fecha %}— {{ reg.aprobacion_fecha.strftime('%d/%m/%Y %H:%M') }}{% endif %}
+    </div>
+    {% else %}
+    <div class="d-flex align-items-center gap-3">
+      {% if current_user.role and current_user.role.name == 'responsable_sanitario' %}
+      <form method="post" action="{{ url_for('ctrl_bitacoras.fauna_aprobar', fauna_id=reg.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-success btn-sm">
+          <i class="bi bi-check-lg me-1"></i>Aprobar (Resp. Sanitario)
+        </button>
+      </form>
+      {% else %}
+      <span class="text-muted small"><i class="bi bi-clock me-1"></i>Pendiente de aprobación del Responsable Sanitario.</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

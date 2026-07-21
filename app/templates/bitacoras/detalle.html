@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}{{ bitacora.nombre }} — Bitácoras{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-journal-text me-2" style="color: var(--brand-blue);"></i>{{ bitacora.nombre }}
+    </h2>
+    <small class="text-muted">{{ bitacora.clave }}</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Bitácoras
+    </a>
+    {% if current_user.has_permission('manage_bitacoras') %}
+    <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalReportePDF">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Reporte PDF
+    </button>
+    {% endif %}
+    <a href="{{ url_for('bitacoras.nuevo_registro', bitacora_id=bitacora.id) }}"
+       class="btn btn-brand btn-sm">
+      <i class="bi bi-plus-lg me-1"></i>Nuevo registro
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <i class="bi bi-list-ul me-2"></i>{{ registros | length }} registro(s)
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Fecha</th>
+          <th>Llenado por</th>
+          <th>Firmado</th>
+          {% if bitacora.doble_firma %}<th>Supervisado</th>{% endif %}
+          <th>Registrado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in registros %}
+        <tr>
+          <td class="fw-semibold">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+          <td>{{ r.user.nombre_completo }}</td>
+          <td>
+            {% if r.firmado_at %}
+              <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>{{ r.firmado_at | local_dt }}</span>
+            {% else %}
+              <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          </td>
+          {% if bitacora.doble_firma %}
+          <td>
+            {% if r.supervisor_firmado_at %}
+              <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>{{ r.supervisor.nombre_completo }}</span>
+            {% elif r.firmado_at %}
+              <span class="badge bg-warning text-dark">Pendiente supervisión</span>
+            {% else %}
+              <span class="badge bg-secondary">—</span>
+            {% endif %}
+          </td>
+          {% endif %}
+          <td class="text-muted small">{{ r.created_at | local_dt }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('bitacoras.ver_registro', reg_id=r.id) }}"
+               class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-eye me-1"></i>Ver
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center text-muted py-4">
+            No hay registros aún. <a href="{{ url_for('bitacoras.nuevo_registro', bitacora_id=bitacora.id) }}">Crear el primero</a>.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Reporte PDF -->
+<div class="modal fade" id="modalReportePDF" tabindex="-1" aria-labelledby="modalReportePDFLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalReportePDFLabel">
+          <i class="bi bi-file-earmark-pdf me-2"></i>Generar Reporte PDF
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Mes</label>
+          <select class="form-select form-select-sm" id="selectMesPDF">
+            {% for anio, mes, mes_nombre in meses_reporte %}
+            <option value="{{ anio }}|{{ mes }}">{{ mes_nombre }} {{ anio }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-1">
+          <label class="form-label fw-semibold">Jefe de Enfermería</label>
+          <select class="form-select form-select-sm" id="selectJefePDF">
+            {% for u in usuarios_enf %}
+            <option value="{{ u.id }}">{{ u.nombre_completo }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Su firma aparecerá al pie del reporte.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-brand btn-sm" id="btnGenerarPDF">
+          <i class="bi bi-file-earmark-pdf me-1"></i>Generar PDF
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('btnGenerarPDF').addEventListener('click', function() {
+  var partes = document.getElementById('selectMesPDF').value.split('|');
+  var anio = partes[0], mes = partes[1];
+  var jefeId = document.getElementById('selectJefePDF').value;
+  var url = "{{ url_for('bitacoras.reporte_pdf_bitacora', bitacora_id=bitacora.id, anio=0, mes=0) }}"
+    .replace('anio=0', 'anio=' + anio)
+    .replace('mes=0', 'mes=' + mes);
+  url += '&jefe_id=' + encodeURIComponent(jefeId);
+  window.open(url, '_blank');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Registro de Mantenimiento</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1.2cm 2cm 2cm 2cm;
+      @bottom-left {
+        content: "{{ hms_org_name }}  ·  Guadalajara, Jal.";
+        font-family: Arial, sans-serif; font-size: 7pt; color: #888;
+      }
+      @bottom-right {
+        content: "Reporte de Mantenimiento  —  Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 7pt; color: #888;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #1a1a1a; line-height: 1.5; }
+
+    .header { border-bottom: 2px solid #1a3a6b; padding-bottom: 8pt; margin-bottom: 10pt; }
+    .header h1 { font-size: 13pt; font-weight: bold; text-transform: uppercase; }
+    .header .sub { font-size: 8pt; color: #555; }
+
+    .seccion { margin-bottom: 10pt; }
+    .seccion h4 { font-size: 8.5pt; font-weight: bold; text-transform: uppercase;
+                  letter-spacing: 0.3pt; border-bottom: 1px solid #ccc; padding-bottom: 2pt;
+                  margin-bottom: 5pt; }
+    table.datos { width: 100%; border-collapse: collapse; }
+    table.datos td { padding: 3pt 5pt; font-size: 9pt; }
+    table.datos td.lbl { font-weight: bold; width: 35%; color: #444; }
+    table.datos td.val { border-bottom: 1px dotted #ddd; }
+
+    .obs-box { border: 1px solid #ddd; border-radius: 3pt; padding: 6pt 8pt;
+               font-size: 9pt; white-space: pre-wrap; min-height: 40pt; }
+
+    .badge-tipo { display: inline-block; padding: 1pt 5pt; border-radius: 3pt;
+                  font-size: 8pt; font-weight: bold; }
+    .badge-prog { background: #d4e6ff; color: #1a3a6b; }
+    .badge-noprog { background: #e8e8e8; color: #444; }
+
+    .aprobaciones { margin-top: 6pt; }
+    .aprobacion-item { font-size: 8.5pt; margin-bottom: 3pt; }
+
+    .firma-block { margin-top: 30pt; }
+    .firma-fila { display: table; width: 100%; }
+    .firma-celda { display: table-cell; text-align: center; padding: 0 10pt; vertical-align: bottom; }
+    .firma-linea { border-top: 1px solid #333; padding-top: 3pt; margin-top: 28pt; }
+    .firma-nombre { font-size: 9pt; font-weight: bold; }
+    .firma-label { font-size: 7.5pt; color: #666; }
+
+    /* ── Sello Responsable Sanitario ── */
+    .sello-rs-wrap { text-align: left; }
+    .sello-rs {
+      display: inline-block;
+      border: 2.5pt solid #1a1a1a;
+      padding: 7pt 11pt 7pt 11pt;
+      font-family: 'Courier New', Courier, monospace;
+      text-align: center;
+      min-width: 160pt;
+    }
+    .sello-org {
+      font-size: 7.5pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #1a1a1a;
+      line-height: 1.4;
+      border-bottom: 1pt solid #1a1a1a;
+      padding-bottom: 5pt;
+      margin-bottom: 5pt;
+    }
+    .sello-fecha {
+      font-size: 19pt;
+      font-weight: bold;
+      color: #cc0000;
+      letter-spacing: 3pt;
+      margin: 4pt 0;
+      line-height: 1.1;
+    }
+    .sello-dir {
+      font-size: 7pt;
+      color: #1a1a1a;
+      line-height: 1.4;
+      border-top: 1pt solid #1a1a1a;
+      padding-top: 5pt;
+      margin-top: 5pt;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>{{ hms_org_name }}</h1>
+  <div class="sub">{{ hms_org_legal_name }} — Guadalajara, Jalisco</div>
+  <div style="font-size:12pt; font-weight:bold; margin-top:4pt; text-transform:uppercase;">
+    Reporte de Mantenimiento
+  </div>
+  <div class="sub" style="margin-top:2pt;">
+    {% if reg.tipo == 'programado' %}Mantenimiento Programado
+    {% else %}Mantenimiento No Programado{% endif %}
+    {% if reg.plan and reg.plan.area %} — {{ reg.plan.area.nombre }}{% endif %}
+  </div>
+</div>
+
+<div class="seccion">
+  <h4>Datos del registro</h4>
+  <table class="datos">
+    <tr>
+      <td class="lbl">Fecha</td>
+      <td class="val">{{ reg.fecha.strftime('%d/%m/%Y') }}</td>
+      <td class="lbl">Tipo</td>
+      <td class="val">
+        <span class="badge-tipo {{ 'badge-prog' if reg.tipo == 'programado' else 'badge-noprog' }}">
+          {{ 'Programado' if reg.tipo == 'programado' else 'No programado' }}
+        </span>
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">Área / Equipo</td>
+      <td class="val">{{ reg.area_nombre }}</td>
+      <td class="lbl">Estado</td>
+      <td class="val">{{ 'Completado' if reg.estado == 'completado' else 'Con observaciones' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Plan de mantenimiento</td>
+      <td class="val" colspan="3">{{ reg.plan.nombre if reg.plan else '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Realizado por</td>
+      <td class="val" colspan="3">{{ reg.realizado_por.nombre_completo if reg.realizado_por else '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Fecha de registro</td>
+      <td class="val" colspan="3">{{ reg.created_at | local_dt('%d/%m/%Y %H:%M') if reg.created_at else '—' }}</td>
+    </tr>
+  </table>
+</div>
+
+{% if reg.plan and reg.plan.instrucciones %}
+<div class="seccion">
+  <h4>Instrucciones del plan</h4>
+  <div class="obs-box" style="background:#f9f9f9;">{{ reg.plan.instrucciones }}</div>
+</div>
+{% endif %}
+
+<div class="seccion">
+  <h4>Descripción del trabajo realizado / Observaciones</h4>
+  <div class="obs-box">{{ reg.observaciones or '(Sin observaciones registradas)' }}</div>
+</div>
+
+{% set aps = reg.aprobaciones.all() %}
+{% set ap_rs = aps | selectattr('rol', 'equalto', 'responsable_sanitario') | list | first %}
+{% set meses_es = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'] %}
+
+{% if aps %}
+<div class="seccion">
+  <h4>Aprobaciones</h4>
+  <div class="aprobaciones">
+    {% for ap in aps %}
+    <div class="aprobacion-item">
+      ✓ <strong>{{ ap.aprobador.nombre_completo if ap.aprobador else '—' }}</strong>
+      — {{ ap.rol.replace('_', ' ').title() }}
+      — {{ ap.fecha.strftime('%d/%m/%Y %H:%M') if ap.fecha else '' }}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{# Firma + Sello RS #}
+<div class="firma-block">
+  <div class="firma-fila">
+    {# Sello RS (izquierda) — solo cuando hay aprobación del RS #}
+    <div class="firma-celda" style="width:48%; text-align:left;">
+      {% if ap_rs and ap_rs.fecha %}
+      <div class="sello-rs-wrap">
+        <div class="sello-rs">
+          <div class="sello-org">
+            {{ hms_org_legal_name|upper }}<br>
+            Responsable Sanitario: {{ ap_rs.aprobador.nombre_completo if ap_rs.aprobador else 'Responsable sanitario' }}<br>
+            Documento generado por {{ hms_org_name }}
+          </div>
+          <div class="sello-fecha">
+            {{ '%02d'|format(ap_rs.fecha.day) }}&nbsp;{{ meses_es[ap_rs.fecha.month - 1] }}&nbsp;{{ ap_rs.fecha.year }}
+          </div>
+          <div class="sello-dir">
+            {{ hms_org_address or 'Dirección institucional no configurada' }}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    {# Firma del responsable de mantenimiento (derecha) #}
+    <div class="firma-celda" style="width:52%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ reg.realizado_por.nombre_completo if reg.realizado_por else '________________________________' }}</div>
+        <div class="firma-label">Nombre y firma — Responsable de mantenimiento</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

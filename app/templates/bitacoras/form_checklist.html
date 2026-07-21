@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}{{ bitacora.nombre }} — Nuevo registro{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+  .item-bajo { background-color: #fff3cd; }
+  .grupo-header td { background-color: #e9ecef; font-weight: 700; font-size: 0.8rem;
+                     text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand-gray); }
+  /* Stepper de cantidad — optimizado para iPad */
+  .qty-stepper { display: flex; align-items: center; justify-content: center; }
+  .qty-stepper button {
+    width: 48px; height: 48px; font-size: 1.4rem; font-weight: 300; line-height: 1;
+    border: 1.5px solid #ced4da; background: #f8f9fa; color: var(--brand-blue, #1a3a6b);
+    cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    flex-shrink: 0;
+  }
+  .qty-stepper button:active { background: #dee2e6; }
+  .qty-stepper button.btn-minus { border-radius: 8px 0 0 8px; border-right: none; }
+  .qty-stepper button.btn-plus  { border-radius: 0 8px 8px 0; border-left: none; }
+  .qty-stepper input {
+    width: 58px; height: 48px; text-align: center; font-size: 1.3rem; font-weight: 600;
+    border: 1.5px solid #ced4da; border-radius: 0;
+    -moz-appearance: textfield; appearance: textfield;
+  }
+  .qty-stepper input::-webkit-outer-spin-button,
+  .qty-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .qty-stepper input:focus {
+    outline: none; border-color: var(--brand-blue, #1a3a6b);
+    box-shadow: 0 0 0 2px rgba(26,58,107,.15); z-index: 1; position: relative;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-clipboard-check me-2" style="color: var(--brand-blue);"></i>{{ bitacora.nombre }}
+    </h2>
+    <small class="text-muted">{{ bitacora.clave }} · Nuevo registro</small>
+  </div>
+  <a href="{{ url_for('bitacoras.detalle', bitacora_id=bitacora.id) }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Cancelar
+  </a>
+</div>
+
+<form method="POST" id="form-bitacora">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="pin" id="pin-hidden">
+  <input type="hidden" name="duracion_segundos" id="duracion-seg">
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha de verificación</label>
+          <input type="text" id="fecha-input" name="fecha" class="form-control"
+                 value="{{ hoy }}" required autocomplete="off">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Observaciones <span class="text-muted fw-normal">(opcional)</span></label>
+          <input type="text" name="observaciones" class="form-control"
+                 placeholder="Notas adicionales...">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header">
+      <i class="bi bi-table me-2"></i>Inventario
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered mb-0 align-middle" id="tabla-items">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 70px;">Cant. esperada</th>
+            <th>Material</th>
+            <th style="width: 120px;" class="text-center">Cant. encontrada</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items_all %}
+            {% if item.es_separador %}
+            <tr class="grupo-header">
+              <td colspan="3"><i class="bi bi-folder2-open me-1"></i>{{ item.nombre }}</td>
+            </tr>
+            {% else %}
+            <tr class="item-row" data-stock="{{ item.cantidad_stock or '' }}">
+              <td class="text-center text-muted fw-semibold">{{ item.cantidad_stock or '—' }}</td>
+              <td>{{ item.nombre }}</td>
+              <td class="text-center">
+                {% if item.cantidad_stock is none %}
+                  {# Ítems sin cantidad (ej. "Quirófano Limpio") → select Sí/No #}
+                  <select name="item_{{ item.id }}" class="form-select form-select-sm" style="width:90px;margin:auto;">
+                    <option value="">—</option>
+                    <option value="Sí">Sí</option>
+                    <option value="No">No</option>
+                  </select>
+                {% else %}
+                  <div class="qty-stepper">
+                    <button type="button" class="btn-minus" data-target="item_{{ item.id }}">−</button>
+                    <input type="number" name="item_{{ item.id }}" id="item_{{ item.id }}"
+                           value="{{ item.cantidad_stock.split('/')[0] | int if item.cantidad_stock and item.cantidad_stock.split('/')[0].isdigit() else 0 }}"
+                           min="0" max="999" inputmode="numeric">
+                    <button type="button" class="btn-plus" data-target="item_{{ item.id }}">+</button>
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end">
+    <button type="button" class="btn btn-brand px-4" id="btn-firmar">
+      <i class="bi bi-pen me-2"></i>Guardar y Firmar con PIN
+    </button>
+  </div>
+</form>
+
+<!-- Modal PIN -->
+<div class="modal fade" id="modalPin" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title"><i class="bi bi-shield-lock me-2"></i>Confirmar con PIN</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Ingresa tu PIN de firma</label>
+        <input type="password" id="pin-input" class="form-control form-control-lg text-center"
+               maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="••••" autocomplete="off">
+        <div class="invalid-feedback" id="pin-error">PIN incorrecto o inválido.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-brand" id="btn-confirmar-pin">Firmar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+<script>
+flatpickr('#fecha-input', { dateFormat: 'd/m/Y', locale: 'es', allowInput: true });
+
+// Steppers −/+
+document.querySelectorAll('.qty-stepper button').forEach(btn => {
+  btn.addEventListener('click', function () {
+    const input = document.getElementById(this.dataset.target);
+    let val = parseInt(input.value) || 0;
+    if (this.classList.contains('btn-plus'))  val = Math.min(val + 1, 999);
+    if (this.classList.contains('btn-minus')) val = Math.max(val - 1, 0);
+    input.value = val;
+    input.dispatchEvent(new Event('input'));
+  });
+});
+
+// Resaltar en amarillo si cantidad < stock
+document.querySelectorAll('.qty-stepper input').forEach(input => {
+  input.addEventListener('input', function () {
+    const row  = this.closest('.item-row');
+    const stock = row ? row.dataset.stock : '';
+    if (stock && stock !== '0' && this.value !== '') {
+      const val = parseFloat(this.value);
+      const stk = parseFloat(stock.split('/')[0]);
+      row.classList.toggle('item-bajo', val < stk);
+    } else if (row) {
+      row.classList.remove('item-bajo');
+    }
+  });
+});
+
+const modal = new bootstrap.Modal(document.getElementById('modalPin'));
+
+document.getElementById('btn-firmar').addEventListener('click', function () {
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-input').classList.remove('is-invalid');
+  modal.show();
+  setTimeout(() => document.getElementById('pin-input').focus(), 400);
+});
+
+document.getElementById('btn-confirmar-pin').addEventListener('click', function () {
+  const pin = document.getElementById('pin-input').value.trim();
+  if (pin.length < 4) {
+    document.getElementById('pin-input').classList.add('is-invalid');
+    return;
+  }
+  document.getElementById('pin-hidden').value = pin;
+  modal.hide();
+  const _dur = Math.round((Date.now() - _t0) / 1000);
+  document.getElementById('duracion-seg').value = _dur;
+  document.getElementById('form-bitacora').submit();
+});
+
+document.getElementById('pin-input').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') document.getElementById('btn-confirmar-pin').click();
+});
+</script>
+<script>const _t0 = Date.now();</script>
+{% endblock %}

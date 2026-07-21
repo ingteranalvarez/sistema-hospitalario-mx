@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}{{ producto.nombre[:50] }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4">
+  <div>
+    <a href="{{ url_for('inventario.list_productos') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>Inventario
+    </a>
+    <h2 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      {{ producto.nombre }}
+    </h2>
+    {% if producto.codigo %}
+    <span class="font-monospace text-muted">{{ producto.codigo }}</span>
+    {% endif %}
+  </div>
+
+  <div class="d-flex gap-2">
+    {% if current_user.has_permission('edit_catalog') %}
+    <a href="{{ url_for('inventario.editar_producto', producto_id=producto.id) }}"
+       class="btn btn-outline-secondary">
+      <i class="bi bi-pencil me-1"></i>Editar
+    </a>
+    <form method="POST" action="{{ url_for('inventario.toggle_producto', producto_id=producto.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit"
+              class="btn {{ 'btn-outline-danger' if producto.activo else 'btn-outline-success' }}">
+        {% if producto.activo %}
+          <i class="bi bi-slash-circle me-1"></i>Desactivar
+        {% else %}
+          <i class="bi bi-check-circle me-1"></i>Activar
+        {% endif %}
+      </button>
+    </form>
+    {% endif %}
+    {% if producto.controla_stock and current_user.has_permission('manage_stock') %}
+    <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#modalEntrada">
+      <i class="bi bi-plus-lg me-1"></i>Entrada de stock
+    </button>
+    <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalAjuste">
+      <i class="bi bi-sliders me-1"></i>Ajuste
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <!-- Datos del producto -->
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-tag me-2"></i>Información</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-5 text-muted fw-normal">Familia</dt>
+          <dd class="col-sm-7">
+            <span class="badge"
+              style="background-color:
+                {% if producto.familia == 'MATERIAL' %}#0d6efd
+                {% elif producto.familia == 'CEYE' %}#6f42c1
+                {% elif producto.familia == 'HOSPITAL' %}var(--brand-blue)
+                {% elif producto.familia == 'FARMACIA' %}#198754
+                {% elif producto.familia == 'CAFETERIA' %}#fd7e14
+                {% else %}#6c757d{% endif %};">
+              {{ producto.familia }}
+            </span>
+          </dd>
+
+          <dt class="col-sm-5 text-muted fw-normal mt-2">Unidad</dt>
+          <dd class="col-sm-7 mt-2">{{ producto.unidad or '—' }}</dd>
+
+          <dt class="col-sm-5 text-muted fw-normal mt-2">Precio venta</dt>
+          <dd class="col-sm-7 mt-2 fw-bold">
+            {% if producto.precio_venta and producto.precio_venta > 0 %}
+              ${{ '%.2f'|format(producto.precio_venta|float) }}
+            {% else %}
+              <span class="text-muted">Sin precio</span>
+            {% endif %}
+          </dd>
+
+          {% if producto.controla_stock %}
+          <dt class="col-sm-5 text-muted fw-normal mt-2">Stock actual</dt>
+          <dd class="col-sm-7 mt-2">
+            {% set stock = producto.stock_actual %}
+            <span class="badge fs-6 {{ 'bg-danger' if stock <= 0 else ('bg-warning text-dark' if stock <= 5 else 'bg-success') }}">
+              {{ stock }} {{ producto.unidad or 'uds.' }}
+            </span>
+          </dd>
+          {% endif %}
+
+          <dt class="col-sm-5 text-muted fw-normal mt-2">Estado</dt>
+          <dd class="col-sm-7 mt-2">
+            <span class="badge {{ 'bg-success' if producto.activo else 'bg-secondary' }}">
+              {{ 'Activo' if producto.activo else 'Inactivo' }}
+            </span>
+          </dd>
+
+          {% if producto.notas %}
+          <dt class="col-sm-5 text-muted fw-normal mt-2">Notas</dt>
+          <dd class="col-sm-7 mt-2 small">{{ producto.notas }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+      <div class="card-footer">
+        <small class="text-muted">
+          Registrado el {{ producto.created_at | local_dt }}
+          {% if producto.creator %} por {{ producto.creator.nombre_completo }}{% endif %}
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historial de movimientos -->
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-clock-history me-2"></i>
+        {% if producto.controla_stock %}Historial de movimientos{% else %}Este producto no controla stock{% endif %}
+      </div>
+      {% if producto.controla_stock %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th class="text-end">Cantidad</th>
+              <th>Referencia</th>
+              <th>Usuario</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in movimientos %}
+            <tr>
+              <td class="text-muted small">{{ m.created_at | local_dt }}</td>
+              <td>
+                <span class="badge {{ 'bg-success' if m.tipo == 'entrada' else ('bg-danger' if m.tipo == 'salida' else 'bg-warning text-dark') }}">
+                  {{ m.tipo_display }}
+                </span>
+              </td>
+              <td class="text-end fw-semibold
+                {{ 'text-success' if m.cantidad > 0 else 'text-danger' }}">
+                {{ '%+d'|format(m.cantidad) }}
+              </td>
+              <td class="text-muted small">{{ m.referencia or '—' }}</td>
+              <td class="text-muted small">{{ m.creator.nombre_completo if m.creator else '—' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-3">Sin movimientos registrados.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-muted">
+        <i class="bi bi-info-circle me-1"></i>
+        Los productos de tipo servicio o instrumental no requieren control de stock.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal: Entrada de stock -->
+{% if producto.controla_stock and current_user.has_permission('manage_stock') %}
+<div class="modal fade" id="modalEntrada" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-plus-lg me-2"></i>Registrar entrada de stock</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('inventario.registrar_entrada', producto_id=producto.id) }}">
+        {{ entrada_form.hidden_tag() }}
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-semibold">
+                {{ entrada_form.cantidad.label.text }} <span class="text-danger">*</span>
+              </label>
+              {{ entrada_form.cantidad(class="form-control", min=1, placeholder="Ej. 10") }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ entrada_form.referencia.label.text }}</label>
+              {{ entrada_form.referencia(class="form-control", placeholder="Ej. Factura #123, Proveedor...") }}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-check-lg me-1"></i>Confirmar entrada
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Ajuste de stock -->
+<div class="modal fade" id="modalAjuste" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-sliders me-2"></i>Ajuste de stock</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('inventario.ajuste_stock', producto_id=producto.id) }}">
+        {{ ajuste_form.hidden_tag() }}
+        <div class="modal-body">
+          <div class="alert alert-warning py-2">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            Usa valores positivos para sumar y negativos para restar (ej. -5).
+          </div>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-semibold">
+                {{ ajuste_form.cantidad.label.text }} <span class="text-danger">*</span>
+              </label>
+              {{ ajuste_form.cantidad(class="form-control", placeholder="Ej. -3 o +10") }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ ajuste_form.referencia.label.text }}</label>
+              {{ ajuste_form.referencia(class="form-control", placeholder="Ej. Merma, corrección inventario...") }}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">
+            <i class="bi bi-check-lg me-1"></i>Aplicar ajuste
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

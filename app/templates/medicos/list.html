@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block title %}Médicos — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+
+{# ── Mostrar credenciales recién creadas (una sola vez) ─────────────────── #}
+{% if credenciales_nuevas %}
+{% set cred = credenciales_nuevas %}
+<div class="alert alert-success border-success shadow-sm mb-4">
+  <h6 class="fw-bold mb-2"><i class="bi bi-key-fill me-2"></i>Cuenta creada — anota las credenciales ahora</h6>
+  <div class="row g-2">
+    <div class="col-auto">
+      <span class="text-muted small">Médico:</span>
+      <span class="fw-semibold ms-1">{{ cred.nombre }}</span>
+    </div>
+    <div class="col-auto">
+      <span class="text-muted small">Usuario:</span>
+      <code class="ms-1">{{ cred.username }}</code>
+    </div>
+    <div class="col-auto">
+      <span class="text-muted small">Contraseña:</span>
+      <code class="ms-1">{{ cred.password }}</code>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{{ url_for('users.edit_user', user_id=cred.user_id) }}" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-person-gear me-1"></i>Editar usuario / cargar firma
+      </a>
+    </div>
+  </div>
+  <p class="small text-muted mb-0 mt-2">
+    <i class="bi bi-exclamation-triangle me-1"></i>
+    Esta información no volverá a mostrarse. Compártela con el médico para que pueda cambiar su contraseña.
+  </p>
+</div>
+{% endif %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-person-badge me-2" style="color: var(--brand-blue);"></i>Médicos
+  </h2>
+  <div class="d-flex gap-2">
+    {% if current_user.has_permission('manage_medicos_documental') %}
+    <a href="{{ url_for('medicos_documental.export_gmm') }}"
+       class="btn btn-outline-info"
+       title="Genera un ZIP con el listado y los PDFs de los médicos GMM activos">
+      <i class="bi bi-file-earmark-zip me-1"></i>Paquete GMM
+    </a>
+    {% endif %}
+    {% if current_user.has_permission('manage_medicos') %}
+    <a href="{{ url_for('medicos_import.subir') }}" class="btn btn-outline-primary">
+      <i class="bi bi-file-earmark-medical me-1"></i>Desde documentos
+    </a>
+    <a href="{{ url_for('medicos.nuevo_medico') }}" class="btn btn-brand">
+      <i class="bi bi-plus-lg me-1"></i>Nuevo médico
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<form method="GET" class="mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <input type="text" name="q" class="form-control search-input"
+             placeholder="Buscar por nombre, cédula o especialidad..." value="{{ q }}">
+    </div>
+    <div class="col-md-2">
+      <select name="activos" class="form-select">
+        <option value="1" {{ 'selected' if solo_activos == '1' }}>Solo activos</option>
+        <option value="0" {{ 'selected' if solo_activos == '0' }}>Todos</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="gmm" class="form-select" title="Filtrar por aseguradoras GMM">
+        <option value="">GMM: todos</option>
+        <option value="1" {{ 'selected' if gmm == '1' }}>Solo GMM</option>
+      </select>
+    </div>
+    {% if ver_documental_all %}
+    <div class="col-md-2">
+      <select name="estado_doc" class="form-select" title="Filtrar por estado documental">
+        <option value="">Expediente: todos</option>
+        <option value="verde" {{ 'selected' if estado_doc == 'verde' }}>Completo</option>
+        <option value="ambar" {{ 'selected' if estado_doc == 'ambar' }}>Parcial</option>
+        <option value="rojo"  {{ 'selected' if estado_doc == 'rojo'  }}>Faltantes</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <div class="form-check pt-2">
+        <input class="form-check-input" type="checkbox" name="por_vencer" value="1"
+               id="filtroPorVencer" {{ 'checked' if por_vencer == '1' }}>
+        <label class="form-check-label small" for="filtroPorVencer">Docs por vencer (≤60 días)</label>
+      </div>
+    </div>
+    {% endif %}
+    <div class="col-12 mt-2">
+      <button class="btn btn-brand" type="submit"><i class="bi bi-search me-1"></i>Filtrar</button>
+      {% if q or gmm or estado_doc or por_vencer %}
+      <a href="{{ url_for('medicos.list_medicos') }}" class="btn btn-outline-secondary ms-1">Limpiar</a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{% if current_user.has_permission('manage_medicos') and pendientes %}
+<div class="card border-warning mb-4">
+  <div class="card-header bg-warning-subtle py-2">
+    <button class="btn btn-link btn-sm text-warning-emphasis fw-semibold p-0 text-decoration-none d-flex align-items-center gap-2 w-100"
+            type="button" data-bs-toggle="collapse" data-bs-target="#pnl-pendientes" aria-expanded="true">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      Médicos sin registrar ({{ pendientes|length }})
+      <i class="bi bi-chevron-down ms-auto"></i>
+    </button>
+  </div>
+  <div id="pnl-pendientes" class="collapse show">
+    <div class="card-body p-0">
+      <p class="small text-muted px-3 pt-3 mb-2">
+        Estos nombres fueron capturados como texto libre en la agenda de cirugías.
+        Regístralos para vincularlos correctamente al sistema.
+      </p>
+      <ul class="list-group list-group-flush">
+        {% for p in pendientes %}
+        <li class="list-group-item d-flex align-items-center gap-3 py-2">
+          <i class="bi bi-person-dash text-warning flex-shrink-0"></i>
+          <span class="flex-grow-1 small fw-semibold">{{ p.nombre }}</span>
+          <a href="{{ url_for('medicos.nuevo_medico', nombre_libre=p.nombre, pendiente_id=p.id) }}"
+             class="btn btn-sm btn-outline-primary py-0 px-2 flex-shrink-0" style="font-size:.75rem;">
+            <i class="bi bi-person-plus me-1"></i>Registrar
+          </a>
+          <form method="POST"
+                action="{{ url_for('medicos.pendiente_descartar', pendiente_id=p.id) }}"
+                class="flex-shrink-0"
+                onsubmit="return _confirmarDescarte(event, '{{ p.nombre|e }}')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:.75rem;">
+              <i class="bi bi-trash"></i>
+            </button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+function _confirmarDescarte(e, nombre) {
+  e.preventDefault();
+  const form = e.target;
+  const msg1 = 'Este médico no ha sido registrado.\n\nEl propósito de este módulo es registrar médicos faltantes en el sistema.\n\n¿Desea continuar con la eliminación de "' + nombre + '"?';
+  if (!confirm(msg1)) return false;
+  const msg2 = '¿Está seguro?\n\n"' + nombre + '" será eliminado permanentemente de la lista.\nEsta acción no se puede deshacer.';
+  if (!confirm(msg2)) return false;
+  form.submit();
+}
+</script>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <i class="bi bi-list-ul me-2"></i>{{ medicos | length }} médico(s)
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Nombre</th>
+          <th>Cédula prof.</th>
+          <th>Especialidad</th>
+          <th>Cuenta de usuario</th>
+          <th>Estado</th>
+          {% if ver_documental_all or ver_documental_propio %}<th>Expediente</th>{% endif %}
+          {% if current_user.has_permission('manage_medicos') %}<th></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in medicos %}
+        <tr class="{{ '' if m.activo else 'table-secondary text-muted' }}">
+          <td>
+            <span class="fw-semibold">{{ m.nombre_con_titulo }}</span>
+            {% if m.sub_especialidad %}
+            <br><span class="small text-muted">{{ m.sub_especialidad }}</span>
+            {% endif %}
+          </td>
+          <td class="font-monospace small">{{ m.cedula_profesional or '—' }}</td>
+          <td>{{ m.especialidad or '—' }}</td>
+          <td>
+            {% if m.user %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle">
+                <i class="bi bi-person-check me-1"></i>{{ m.user.username }}
+              </span>
+              {% if m.user.firma_imagen %}
+              <span class="badge bg-info-subtle text-info border border-info-subtle ms-1">
+                <i class="bi bi-pen me-1"></i>Firma
+              </span>
+              {% endif %}
+            {% else %}
+              <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                <i class="bi bi-person-x me-1"></i>Sin cuenta
+              </span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge {{ 'bg-success' if m.activo else 'bg-secondary' }}">
+              {{ 'Activo' if m.activo else 'Inactivo' }}
+            </span>
+          </td>
+          {% if ver_documental_all or ver_documental_propio %}
+          {% set _ver_fila = ver_documental_all or (mi_medico_id and mi_medico_id == m.id) %}
+          {% set est = estado_por_medico.get(m.id) %}
+          <td>
+            {% if _ver_fila and est %}
+              {% set glob = est.global %}
+              {% set contadores = est.contadores %}
+              {% set color = ({'verde':'success', 'ambar':'warning', 'rojo':'danger'})[glob] %}
+              {% set icon  = ({'verde':'bi-check-circle-fill', 'ambar':'bi-exclamation-triangle-fill', 'rojo':'bi-dash-circle-fill'})[glob] %}
+              {% set faltantes = contadores.rojo + contadores.vencido %}
+              <a href="{{ url_for('medicos_documental.index', medico_id=m.id) }}"
+                 class="text-decoration-none"
+                 title="Ver expediente documental">
+                <span class="badge bg-{{ color }}">
+                  <i class="bi {{ icon }} me-1"></i>
+                  {% if glob == 'verde' %}Completo
+                  {% elif glob == 'ambar' %}{{ contadores.ambar }} parcial
+                  {% else %}{{ faltantes }} faltan{% endif %}
+                </span>
+              </a>
+            {% elif _ver_fila %}
+              {# Médico propio sin estado pre-calculado (caso _propio sin _all): link plano #}
+              <a href="{{ url_for('medicos_documental.index', medico_id=m.id) }}"
+                 class="badge bg-secondary text-decoration-none">Mi expediente</a>
+            {% else %}—{% endif %}
+          </td>
+          {% endif %}
+          {% if current_user.has_permission('manage_medicos') %}
+          <td class="text-end">
+            <div class="d-flex gap-1 justify-content-end">
+              <a href="{{ url_for('medicos.editar_medico', medico_id=m.id) }}"
+                 class="btn btn-sm btn-outline-secondary" title="Editar médico">
+                <i class="bi bi-pencil"></i>
+              </a>
+              {% if ver_documental_all or (mi_medico_id and mi_medico_id == m.id) %}
+              <a href="{{ url_for('medicos_documental.index', medico_id=m.id) }}"
+                 class="btn btn-sm btn-outline-info" title="Expediente documental">
+                <i class="bi bi-folder2-open"></i>
+              </a>
+              {% endif %}
+              {% if m.user %}
+              <a href="{{ url_for('users.edit_user', user_id=m.user.id) }}"
+                 class="btn btn-sm btn-outline-primary" title="Editar cuenta / firma">
+                <i class="bi bi-person-gear"></i>
+              </a>
+              {% else %}
+              <form method="POST" action="{{ url_for('medicos.crear_usuario', medico_id=m.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-success"
+                        title="Crear cuenta de usuario"
+                        onclick="return confirm('¿Crear cuenta de usuario para Dr. {{ m.nombre_completo }}?')">
+                  <i class="bi bi-person-plus"></i>
+                </button>
+              </form>
+              {% endif %}
+              <form method="POST" action="{{ url_for('medicos.toggle_medico', medico_id=m.id) }}"
+                    onsubmit="return confirm('¿{{ 'Desactivar' if m.activo else 'Activar' }} a Dr. {{ m.nombre_completo }}?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit"
+                        class="btn btn-sm {{ 'btn-outline-warning' if m.activo else 'btn-outline-success' }}"
+                        title="{{ 'Desactivar' if m.activo else 'Activar' }}">
+                  <i class="bi {{ 'bi-person-dash' if m.activo else 'bi-person-check' }}"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          {% set cols = 5 + (1 if (ver_documental_all or ver_documental_propio) else 0) + (1 if current_user.has_permission('manage_medicos') else 0) %}
+          <td colspan="{{ cols }}" class="text-center text-muted py-4">No se encontraron médicos.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% block title %}Expediente documental — {{ medico.nombre_completo }}{% endblock %}
+
+{% set ESTADO_LABEL = {
+    'verde': ('success', 'bi-check-circle-fill', 'Vigente'),
+    'ambar': ('warning', 'bi-exclamation-triangle-fill', 'Próximo a vencer'),
+    'ambar_consolidado': ('warning', 'bi-archive-fill', 'En consolidado'),
+    'vencido': ('danger', 'bi-x-octagon-fill', 'Vencido'),
+    'rojo': ('danger', 'bi-dash-circle-fill', 'Falta'),
+    'no_aplica': ('secondary', 'bi-dash-circle', 'No aplica'),
+    'opcional_pendiente': ('secondary', 'bi-circle', 'Opcional no cargado'),
+} %}
+
+{# TIPO_LABEL viene del backend (app.services.medicos_documental.TIPO_LABEL) #}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <h4 class="mb-1">Expediente documental — {{ medico.nombre_con_titulo }}</h4>
+    <div class="text-muted small">
+      {{ medico.especialidad or 'Sin especialidad' }}
+      {% if medico.sub_especialidad %} · {{ medico.sub_especialidad }}{% endif %}
+      {% if medico.activo_aseguradora %} · <span class="badge bg-info text-dark">GMM</span>{% endif %}
+    </div>
+  </div>
+  <div>
+    {% set color, icon, label = ESTADO_LABEL[estado.global] %}
+    <span class="badge bg-{{ color }} fs-6"><i class="bi {{ icon }} me-1"></i>{{ label }}</span>
+    {% if puede_editar %}
+    <a href="{{ url_for('medicos_import.subir_documentos', medico_id=medico.id) }}"
+       class="btn btn-primary btn-lg shadow-sm fw-semibold ms-2 px-4">
+      <i class="bi bi-magic me-2"></i>Cargar paquete con IA
+    </a>
+    {% endif %}
+    <a href="{{ url_for('medicos.editar_medico', medico_id=medico.id) }}"
+       class="btn btn-secondary btn-lg shadow-sm fw-semibold ms-2 px-4">
+      <i class="bi bi-arrow-left me-2"></i>Volver a datos del médico
+    </a>
+  </div>
+</div>
+
+{# ── Datos administrativos (RFC/CURP, etc.) ───────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="border rounded p-2"><div class="text-muted small">RFC</div><code>{{ medico.rfc or '—' }}</code></div></div>
+  <div class="col-md-3"><div class="border rounded p-2"><div class="text-muted small">CURP</div><code>{{ medico.curp or '—' }}</code></div></div>
+  <div class="col-md-3"><div class="border rounded p-2"><div class="text-muted small">Cédula prof.</div><code>{{ medico.cedula_profesional or '—' }}</code></div></div>
+  <div class="col-md-3"><div class="border rounded p-2"><div class="text-muted small">Cédula esp.</div><code>{{ medico.cedula_especialidad or '—' }}</code></div></div>
+</div>
+
+{# ── Sem\xe1foro documental categorizado ─────────────────────────────────── #}
+<div class="alert alert-light border d-flex gap-2 align-items-start mb-3">
+  <i class="bi bi-info-circle text-primary mt-1"></i>
+  <div class="small">
+    <strong>Lógica del expediente:</strong>
+    los documentos indispensables bloquean la completitud. Los documentos de especialidad
+    bloquean solo cuando el médico tiene especialidad registrada. Foto profesional y
+    constancia fiscal son deseables, pero no bloquean el expediente.
+  </div>
+</div>
+
+{% for grupo in documento_grupos %}
+<div class="d-flex justify-content-between align-items-end mt-4 mb-2">
+  <div>
+    <h6 class="text-muted text-uppercase small mb-1">{{ grupo.titulo }}</h6>
+    <div class="text-muted small">{{ grupo.descripcion }}</div>
+  </div>
+  {% if grupo.afecta_global %}
+    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Afecta semáforo</span>
+  {% else %}
+    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">No bloquea</span>
+  {% endif %}
+</div>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead class="table-light">
+      <tr>
+        <th style="width:35px"></th>
+        <th>Documento</th>
+        <th>Estado</th>
+        <th>Vencimiento</th>
+        <th>Cargado</th>
+        <th class="text-end">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for tipo in grupo.tipos %}
+        {% set info = estado.tipos[tipo] %}
+        {% set color, icon, label = ESTADO_LABEL[info.estado] %}
+        <tr class="{{ 'table-light' if info.estado in ('no_aplica', 'opcional_pendiente') }}">
+          <td><i class="bi {{ icon }} text-{{ color }} fs-5"></i></td>
+          <td>
+            <span class="fw-semibold">{{ TIPO_LABEL.get(tipo, tipo) }}</span>
+            {% if info.requerido %}
+              <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">Importante</span>
+            {% elif info.estado not in ('no_aplica', 'opcional_pendiente') and not grupo.afecta_global %}
+              <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-1">Opcional</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge bg-{{ color }}">{{ label }}</span>
+            {% if info.nota %}<div class="text-muted small">{{ info.nota }}</div>{% endif %}
+          </td>
+          <td>{{ info.vencimiento.strftime('%d/%m/%Y') if info.vencimiento else '—' }}</td>
+          <td>
+            {% if info.fecha_carga %}
+              <span class="text-muted small">{{ info.fecha_carga.strftime('%d/%m/%Y') }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="text-end">
+            {% if info.doc_id %}
+              <a href="{{ url_for('medicos_documental.download', medico_id=medico.id, doc_id=info.doc_id) }}"
+                 class="btn btn-sm btn-outline-secondary"
+                 title="Descargar" aria-label="Descargar documento"><i class="bi bi-download" aria-hidden="true"></i></a>
+              {% if puede_editar %}
+                <button type="button" class="btn btn-sm btn-outline-primary"
+                        data-bs-toggle="modal" data-bs-target="#uploadModal"
+                        data-tipo="{{ tipo }}" data-doc-id="{{ info.doc_id }}" data-action="replace"
+                        title="Reemplazar" aria-label="Reemplazar documento">
+                  <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                </button>
+                <form method="POST" class="d-inline"
+                      action="{{ url_for('medicos_documental.mark_vencido', medico_id=medico.id, doc_id=info.doc_id) }}"
+                      onsubmit="return confirm('¿Eliminar este documento del expediente?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger"
+                          title="Eliminar" aria-label="Eliminar documento"><i class="bi bi-x" aria-hidden="true"></i></button>
+                </form>
+              {% endif %}
+            {% elif puede_editar and info.estado != 'no_aplica' %}
+              <button type="button" class="btn btn-sm {{ 'btn-primary' if info.requerido else 'btn-outline-primary' }}"
+                      data-bs-toggle="modal" data-bs-target="#uploadModal"
+                      data-tipo="{{ tipo }}" data-action="upload">
+                <i class="bi bi-upload"></i> Subir
+              </button>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+{# ── Otros documentos ─────────────────────────────────────────────────────── #}
+{% if puede_editar or estado.extras or estado.consolidado %}
+<div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+  <h6 class="text-muted text-uppercase small mb-0">Otros documentos</h6>
+  {% if puede_editar %}
+  <button type="button" class="btn btn-sm btn-primary"
+          data-bs-toggle="modal" data-bs-target="#extraUploadModal">
+    <i class="bi bi-plus-lg me-1"></i>Subir documento adicional
+  </button>
+  {% endif %}
+</div>
+{% if estado.extras or estado.consolidado %}
+<ul class="list-group mb-3">
+  {% if estado.consolidado %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <div>
+        <i class="bi bi-archive me-1"></i>
+        <strong>Paquete consolidado</strong>
+        <div class="text-muted small">{{ estado.consolidado.nombre_original }} · cargado {{ estado.consolidado.fecha_carga.strftime('%d/%m/%Y') }}</div>
+      </div>
+      <div class="d-flex gap-1">
+        <a href="{{ url_for('medicos_documental.download', medico_id=medico.id, doc_id=estado.consolidado.id) }}"
+           class="btn btn-sm btn-outline-secondary"
+           title="Descargar" aria-label="Descargar paquete consolidado"><i class="bi bi-download" aria-hidden="true"></i></a>
+        {% if puede_editar %}
+        <form method="POST" class="d-inline"
+              action="{{ url_for('medicos_documental.mark_vencido', medico_id=medico.id, doc_id=estado.consolidado.id) }}"
+              onsubmit="return confirm('¿Eliminar este documento del expediente?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger"
+                  title="Eliminar" aria-label="Eliminar paquete consolidado"><i class="bi bi-x" aria-hidden="true"></i></button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+  {% endif %}
+  {% for d in estado.extras %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <div>
+        <strong>{{ TIPO_LABEL.get(d.tipo, d.tipo) }}</strong>
+        <div class="text-muted small">
+          {{ d.nombre_original }} · cargado {{ d.fecha_carga.strftime('%d/%m/%Y') }}
+          {% if d.fecha_vencimiento %} · vence {{ d.fecha_vencimiento.strftime('%d/%m/%Y') }}{% endif %}
+        </div>
+        {% if d.notas %}<div class="text-muted small fst-italic">{{ d.notas }}</div>{% endif %}
+      </div>
+      <div class="d-flex gap-1">
+        <a href="{{ url_for('medicos_documental.download', medico_id=medico.id, doc_id=d.id) }}"
+           class="btn btn-sm btn-outline-secondary"
+           title="Descargar" aria-label="Descargar documento"><i class="bi bi-download" aria-hidden="true"></i></a>
+        {% if puede_editar %}
+        <form method="POST" class="d-inline"
+              action="{{ url_for('medicos_documental.mark_vencido', medico_id=medico.id, doc_id=d.id) }}"
+              onsubmit="return confirm('¿Eliminar este documento del expediente?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger"
+                  title="Eliminar" aria-label="Eliminar documento"><i class="bi bi-x" aria-hidden="true"></i></button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ul>
+{% elif puede_editar %}
+<p class="text-muted small mb-3">No hay documentos adicionales cargados. Usa el botón de arriba para subir pasaporte, licencia, currículum u otros documentos del médico.</p>
+{% endif %}
+{% endif %}
+
+{# ── Hist\xf3rico (docs reemplazados) ─────────────────────────────────────── #}
+{% if historico %}
+<details class="mt-3">
+  <summary class="text-muted small">Histórico — {{ historico|length }} documento(s) reemplazado(s) o vencido(s)</summary>
+  <ul class="list-group list-group-flush mt-2">
+    {% for d in historico %}
+      <li class="list-group-item small d-flex justify-content-between">
+        <span>{{ TIPO_LABEL.get(d.tipo, d.tipo) }} · {{ d.nombre_original }}</span>
+        <span class="text-muted">{{ d.fecha_carga.strftime('%d/%m/%Y') }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+
+{# ── Modal de upload/replace ──────────────────────────────────────────────── #}
+{% if puede_editar %}
+<div class="modal fade" id="uploadModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="uploadForm" method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Cargar documento — <span id="tipoLabel"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Archivo</label>
+            <input type="file" name="archivo" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif" required>
+            <div class="form-text">Máx 25 MB. PDF o imagen.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Fecha de vencimiento (opcional)</label>
+            <input type="text" name="fecha_vencimiento" class="form-control flatpickr-date" placeholder="DD/MM/AAAA">
+            <div class="form-text">Aplica a CONACEM, INE, etc.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Notas (opcional)</label>
+            <textarea name="notas" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# ── Modal: subir documento adicional (otros tipos) ───────────────────── #}
+{% set TIPOS_NO_REQUERIDOS = ['pasaporte', 'licencia', 'curriculum', 'paquete_consolidado', 'otro'] %}
+<div class="modal fade" id="extraUploadModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form method="POST" enctype="multipart/form-data"
+          action="{{ url_for('medicos_documental.upload', medico_id=medico.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-plus-lg me-2"></i>Subir documento adicional</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Tipo de documento <span class="text-danger">*</span></label>
+            <select name="tipo" class="form-select" required>
+              <option value="" disabled selected>Selecciona…</option>
+              {% for t in TIPOS_NO_REQUERIDOS %}
+                <option value="{{ t }}">{{ TIPO_LABEL.get(t, t) }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Para cédulas, títulos, INE/ID, CURP, CONACEM, foto o constancia fiscal usa los botones de su sección.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Archivo <span class="text-danger">*</span></label>
+            <input type="file" name="archivo" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif" required>
+            <div class="form-text">Máx 25 MB. PDF o imagen.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Fecha de vencimiento (opcional)</label>
+            <input type="text" name="fecha_vencimiento" class="form-control flatpickr-date" placeholder="DD/MM/AAAA">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Notas (opcional)</label>
+            <textarea name="notas" class="form-control" rows="2"
+                      placeholder="Ej. 'Diploma maestría', 'Constancia curso XYZ', etc."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function() {
+  const modal = document.getElementById('uploadModal');
+  const form = document.getElementById('uploadForm');
+  const medicoId = {{ medico.id|tojson }};
+  const tipoLabels = {{ TIPO_LABEL|tojson }};
+
+  modal.addEventListener('show.bs.modal', (ev) => {
+    const btn = ev.relatedTarget;
+    const tipo = btn.dataset.tipo;
+    const action = btn.dataset.action;
+    const docId = btn.dataset.docId;
+    document.getElementById('tipoLabel').textContent = tipoLabels[tipo] || tipo;
+    if (action === 'upload') {
+      form.action = `/medicos/${medicoId}/documentos/upload`;
+      // append hidden tipo field
+      let h = form.querySelector('input[name="tipo"]');
+      if (!h) { h = document.createElement('input'); h.type='hidden'; h.name='tipo'; form.appendChild(h); }
+      h.value = tipo;
+    } else if (action === 'replace') {
+      form.action = `/medicos/${medicoId}/documentos/${docId}/replace`;
+      const h = form.querySelector('input[name="tipo"]');
+      if (h) h.remove();
+    }
+    form.reset();
+  });
+})();
+</script>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ bitacora.nombre }} — {{ mes_nombre }} {{ anio }}</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1.2cm 1.8cm 1.8cm 1.8cm;
+      @bottom-left {
+        content: "{{ hms_org_name }}  —  {{ bitacora.clave }}";
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+      @bottom-right {
+        content: "Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #111; }
+
+    .hdr { display: table; width: 100%; border-bottom: 2px solid #1a3a6b; padding-bottom: 5pt; margin-bottom: 8pt; }
+    .hdr-logo { display: table-cell; vertical-align: middle; width: 40mm; }
+    .hdr-logo img { max-width: 36mm; max-height: 15mm; }
+    .hdr-info { display: table-cell; vertical-align: middle; }
+    .titulo { font-size: 11pt; font-weight: bold; text-transform: uppercase; color: #1a3a6b; }
+    .sub { font-size: 7.5pt; color: #555; margin-top: 1pt; }
+    .hdr-right { display: table-cell; vertical-align: middle; text-align: right; font-size: 7.5pt; color: #666; width: 45mm; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #1a3a6b; color: #fff; font-size: 7.5pt; font-weight: bold;
+         padding: 4pt 5pt; text-align: left; border: 0.5pt solid #1a3a6b; }
+    td { padding: 4pt 5pt; border: 0.5pt solid #ccc; font-size: 8pt; vertical-align: middle; }
+    tr:nth-child(even) td { background: #f7f9fc; }
+    .num { text-align: center; color: #888; font-size: 7pt; width: 8mm; }
+    .fecha-col { width: 22mm; font-weight: bold; }
+    .firma-col { width: 30mm; font-size: 7pt; color: #444; }
+
+    .firmado   { color: #155724; }
+    .pendiente { color: #856404; }
+
+    .pie { display: table; width: 100%; margin-top: 16pt; }
+    .pie-cel { display: table-cell; text-align: center; padding: 0 10pt; }
+    .pie-linea { border-top: 1pt solid #555; padding-top: 2pt; margin-top: 22pt; font-size: 7pt; color: #444; }
+  </style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"></div>
+  <div class="hdr-info">
+    <div class="titulo">{{ bitacora.nombre }}</div>
+    <div class="sub">{{ bitacora.clave }} &nbsp;·&nbsp; Área: {{ bitacora.area.replace('_',' ').title() }}</div>
+  </div>
+  <div class="hdr-right">
+    <strong style="font-size:10pt; color:#1a3a6b;">{{ mes_nombre | upper }} {{ anio }}</strong><br>
+    {{ registros | length }} registro(s)<br>
+    Generado: {{ now.strftime('%d/%m/%Y %H:%M') }}
+  </div>
+</div>
+
+{% if not registros %}
+<p style="color:#888; font-style:italic; margin-top:16pt; text-align:center;">
+  No hay registros para este período.
+</p>
+{% else %}
+<table>
+  <thead>
+    <tr>
+      <th class="num">#</th>
+      <th class="fecha-col">Fecha</th>
+      {% for col in columnas %}{% if col.tipo_campo != 'foto' %}
+      <th>{{ col.label }}</th>
+      {% endif %}{% endfor %}
+      <th>Observaciones</th>
+      <th class="firma-col">Firmado por</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for reg in registros %}
+    {% set emap = entradas_by_reg.get(reg.id, {}) %}
+    <tr>
+      <td class="num">{{ loop.index }}</td>
+      <td class="fecha-col">{{ reg.fecha.strftime('%d/%m/%Y') }}</td>
+      {% for col in columnas %}{% if col.tipo_campo != 'foto' %}
+      <td>{{ emap.get(col.id) or '—' }}</td>
+      {% endif %}{% endfor %}
+      <td style="color:#555; font-size:7.5pt;">{{ reg.observaciones or '—' }}</td>
+      <td class="firma-col {{ 'firmado' if reg.firmado_at else 'pendiente' }}">
+        {% if reg.user %}{{ reg.user.nombre_completo }}{% else %}—{% endif %}
+        {% if reg.firmado_at %}<br><span style="font-size:6.5pt;">{{ reg.firmado_at | local_dt('%d/%m %H:%M') }}</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<!-- Firmas: personal que registró + Jefe de Enfermería -->
+{% set _rol_label = {
+  'enfermeria': 'Enfermera',
+  'medico': 'Médico',
+  'farmacia': 'Farmacéutico',
+  'recepcion': 'Recepcionista',
+  'administrativo': 'Administrativo',
+  'director_medico': 'Director Médico',
+  'responsable_sanitario': 'Responsable Sanitario',
+  'jefe_mantenimiento': 'Jefe de Mantenimiento',
+  'tecnico_mantenimiento': 'Técnico de Mantenimiento',
+  'admin': 'Administrador',
+} %}
+<table style="width:100%; table-layout:fixed; border-collapse:collapse; margin-top:16pt; border-top:0.5pt solid #ccc; padding-top:10pt;">
+  <tr>
+  {% for u in usuarios_firmantes %}
+  <td style="text-align:center; vertical-align:bottom; padding:0 4pt;">
+    {% set _firma = firmas_firmantes.get(u.id) if firmas_firmantes else u.firma_imagen %}
+    {% if _firma %}
+    <img src="{{ _firma }}" style="max-height:28pt; max-width:100%; display:block; margin:0 auto 2pt;">
+    {% else %}
+    <div style="height:30pt;"></div>
+    {% endif %}
+    <div style="border-top:1pt solid #555; padding-top:2pt; font-size:6pt; color:#444; word-break:break-word;">
+      {{ u.nombre_completo }}{% if u.role and u.role.name in _rol_label %} — {{ _rol_label[u.role.name] }}{% endif %}
+    </div>
+  </td>
+  {% endfor %}
+  <td style="text-align:center; vertical-align:bottom; padding:0 4pt;">
+    {% if firma_jefe %}
+    <img src="{{ firma_jefe }}" style="max-height:28pt; max-width:100%; display:block; margin:0 auto 2pt;">
+    {% else %}
+    <div style="height:30pt;"></div>
+    {% endif %}
+    <div style="border-top:1pt solid #555; padding-top:2pt; font-size:6pt; color:#444; word-break:break-word;">
+      {{ nombre_jefe }} — Jefe de Enfermería
+    </div>
+  </td>
+  </tr>
+</table>
+
+</body>
+</html>

@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% from "firma/_firma_badge.html" import firma_badge, firma_modal %}
+{% block title %}Nota pre-quirúrgica — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Expediente</a>
+    <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">
+      <i class="bi bi-scissors me-2" style="color:var(--brand-blue);"></i>Nota pre-quirúrgica
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  {% if nota %}
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('expediente.nota_prequirurgica_pdf', expediente_id=expediente.id) }}"
+       target="_blank" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+{% if nota %}{{ firma_badge(nota, "nota_prequirurgica") }}{% endif %}
+
+<form method="POST" id="formNota" class="no-print">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha y hora de elaboración</label>
+          <input type="datetime-local" name="fecha_elaboracion" class="form-control"
+                 value="{{ nota.fecha_elaboracion.strftime('%Y-%m-%dT%H:%M') if nota and nota.fecha_elaboracion else fecha_default }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha de la cirugía</label>
+          <input type="date" name="fecha_cirugia" class="form-control"
+                 value="{{ nota.fecha_cirugia if nota and nota.fecha_cirugia else '' }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Cirujano responsable</label>
+          <input type="text" name="nombre_medico" class="form-control"
+                 value="{{ nota.nombre_medico if nota and nota.nombre_medico else nombre_medico_default }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Diagnóstico preoperatorio</label>
+          <textarea name="diagnostico_preop" class="form-control" rows="2"
+                    data-cie="cie10" autocomplete="off">{{ nota.diagnostico_preop if nota and nota.diagnostico_preop else diagnostico_default }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Procedimiento / Plan quirúrgico</label>
+          <textarea name="procedimiento_planeado" class="form-control" rows="2"
+                    placeholder="Nombre completo del procedimiento quirúrgico a realizar"
+                    data-cie="cie9" autocomplete="off">{{ nota.procedimiento_planeado if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Tipo de intervención quirúrgica</label>
+          <select name="tipo_intervencion" class="form-select">
+            <option value="">— Seleccionar —</option>
+            {% for v in ['Electiva', 'Urgente', 'Urgencia'] %}
+            <option value="{{ v }}" {{ 'selected' if nota and nota.tipo_intervencion == v }}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Vía de acceso quirúrgico</label>
+          <select name="tipo_acceso" class="form-select">
+            <option value="">— Seleccionar —</option>
+            {% for v in ['Abierto', 'Laparoscópico', 'Robótico', 'Mixto', 'Otro'] %}
+            <option value="{{ v }}" {{ 'selected' if nota and nota.tipo_acceso == v }}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Riesgo quirúrgico</label>
+          <select name="riesgo_quirurgico" class="form-select">
+            <option value="">— Seleccionar —</option>
+            {% for v in ['Bajo', 'Moderado', 'Alto', 'Muy alto'] %}
+            <option value="{{ v }}" {{ 'selected' if nota and nota.riesgo_quirurgico == v }}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Cuidados y plan terapéutico pre-operatorio</label>
+          <p class="small text-muted mb-1">Ayuno, preparación intestinal, medicación pre-op, profilaxis, indicaciones especiales.</p>
+          <textarea name="plan_postoperatorio" class="form-control" rows="4"
+                    placeholder="Ayuno desde: ...&#10;Medicación preoperatoria: ...&#10;Profilaxis antibiótica: ...">{{ nota.plan_postoperatorio if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">Pronóstico</label>
+          <input type="text" name="pronostico" class="form-control"
+                 value="{{ nota.pronostico if nota else '' }}"
+                 placeholder="Bueno / Reservado / Grave">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Observaciones</label>
+          <textarea name="observaciones" class="form-control" rows="2">{{ nota.observaciones if nota else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2 mb-4">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary">Cancelar</a>
+    {% if not (nota and nota.firmado) and puede_editar %}
+    <button type="submit" class="btn btn-brand px-5">
+      <i class="bi bi-floppy me-1"></i>Guardar
+    </button>
+    {% elif not puede_editar %}
+    <span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura</span>
+    {% endif %}
+  </div>
+</form>
+
+{% if nota and nota.firmado %}
+<script>
+  document.querySelectorAll('#formNota input, #formNota textarea, #formNota select')
+    .forEach(el => el.setAttribute('disabled', true));
+</script>
+{% endif %}
+{{ firma_modal() }}
+
+{# ── Impresión ──────────────────────────────────────────────────────────── #}
+{% if nota %}
+<div class="print-area">
+  <div class="text-center mb-4 pb-3 border-bottom">
+    <h5 class="fw-bold mb-0 text-uppercase">{{ hms_org_name }}</h5>
+    <p class="small mb-0">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <h6 class="fw-bold text-uppercase mt-2 mb-0">Nota Pre-Quirúrgica</h6>
+    <p class="font-monospace small text-muted mt-1 mb-0">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+
+  {% macro fila(label, valor) %}
+  <tr><td style="width:35%; font-weight:600; padding:12px 8px; border:1px solid #ccc; vertical-align:top;">{{ label }}</td>
+      <td style="padding:12px 8px; border:1px solid #ccc; white-space:pre-wrap; line-height:1.7;">{{ valor or '—' }}</td></tr>
+  {% endmacro %}
+
+  <table style="width:100%; border-collapse:collapse;">
+    {{ fila('Fecha', nota.fecha_elaboracion.strftime('%d/%m/%Y %H:%M') if nota.fecha_elaboracion else '—') }}
+    {{ fila('Cirujano responsable', nota.nombre_medico) }}
+    {{ fila('Paciente', patient.nombre_completo) }}
+    {{ fila('Diagnóstico preoperatorio', nota.diagnostico_preop) }}
+    {{ fila('Procedimiento planeado', nota.procedimiento_planeado) }}
+    {{ fila('Tipo de intervención', nota.tipo_intervencion) }}
+    {{ fila('Tipo de acceso', nota.tipo_acceso) }}
+    {{ fila('Tipo de anestesia', nota.tipo_anestesia) }}
+    {{ fila('Riesgo quirúrgico', nota.riesgo_quirurgico) }}
+    {{ fila('Pronóstico', nota.pronostico) }}
+    {{ fila('Plan postoperatorio', nota.plan_postoperatorio) }}
+    {% if nota.observaciones %}{{ fila('Observaciones', nota.observaciones) }}{% endif %}
+  </table>
+
+  <div class="row mt-4 gx-4">
+    <div class="col-5 offset-7 text-center">
+      <div class="border-top pt-2 mt-4">
+        <p class="mb-0 small fw-semibold">{{ nota.nombre_medico or nombre_medico_default }}</p>
+        <p class="mb-0 small text-muted">Nombre, firma y sello del médico</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.doc-text p, .doc-text li { text-align: justify; line-height: 1.65; margin-bottom: 0.5rem; }
+.doc-section-title { font-weight: 700; text-transform: uppercase; font-size: 9pt; margin-bottom: 0.2rem; }
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { display: block !important; padding: 0; margin: 0; }
+  body { font-size: 11pt; }
+  @page { margin: 1.5cm; size: letter; }
+}
+.print-area { display: none; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/cie-autocomplete.js') }}"></script>
+{% endblock %}

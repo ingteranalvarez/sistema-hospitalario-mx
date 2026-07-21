@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ bitacora.nombre }} — {{ mes_nombre }} {{ anio }}</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1.2cm 1.8cm 1.8cm 1.8cm;
+      @bottom-left {
+        content: "{{ hms_org_name }}  —  {{ bitacora.clave }}";
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+      @bottom-right {
+        content: "Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #111; }
+
+    .hdr { display: table; width: 100%; border-bottom: 2px solid #1a3a6b; padding-bottom: 5pt; margin-bottom: 8pt; }
+    .hdr-logo { display: table-cell; vertical-align: middle; width: 40mm; }
+    .hdr-logo img { max-width: 36mm; max-height: 15mm; }
+    .hdr-info { display: table-cell; vertical-align: middle; }
+    .titulo { font-size: 11pt; font-weight: bold; text-transform: uppercase; color: #1a3a6b; }
+    .sub { font-size: 7.5pt; color: #555; margin-top: 1pt; }
+    .hdr-right { display: table-cell; vertical-align: middle; text-align: right; font-size: 7.5pt; color: #666; width: 45mm; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #1a3a6b; color: #fff; font-size: 7.5pt; font-weight: bold;
+         padding: 4pt 5pt; text-align: left; border: 0.5pt solid #1a3a6b; }
+    td { padding: 3.5pt 5pt; border: 0.5pt solid #ccc; font-size: 8pt; vertical-align: middle; }
+
+    .fila-grupo td { background: #dce6f5; font-weight: bold; font-size: 7.5pt;
+                     text-transform: uppercase; color: #1a3a6b; letter-spacing: 0.3pt; }
+
+    .semaforo-verde   { background: #d4edda; }
+    .semaforo-amarillo { background: #fff3cd; }
+    .semaforo-fiusha  { background: #f8d7da; }
+
+    .dot { display: inline-block; width: 8pt; height: 8pt; border-radius: 50%; vertical-align: middle; }
+    .dot-verde    { background: #28a745; }
+    .dot-amarillo { background: #ffc107; }
+    .dot-fiusha   { background: #d63384; }
+
+    .col-num   { width: 7mm; text-align: center; color: #888; font-size: 7pt; }
+    .col-stock { width: 12mm; text-align: center; color: #888; }
+    .col-nombre { width: 45mm; font-weight: 600; }
+    .col-pres  { width: 28mm; color: #555; font-size: 7.5pt; }
+    .col-cant  { width: 13mm; text-align: center; }
+    .col-cad   { width: 22mm; text-align: center; }
+    .col-lote  { width: 22mm; font-family: "Courier New", monospace; font-size: 7.5pt; }
+    .col-sem   { width: 14mm; text-align: center; }
+    .col-obs   { font-size: 7.5pt; color: #555; }
+
+    .pie { display: table; width: 100%; margin-top: 16pt; }
+    .pie-cel { display: table-cell; text-align: center; padding: 0 10pt; }
+    .pie-linea { border-top: 1pt solid #555; padding-top: 2pt; margin-top: 22pt; font-size: 7pt; color: #444; }
+    .sin-reg { color: #888; font-style: italic; text-align: center; margin-top: 16pt; }
+  </style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"></div>
+  <div class="hdr-info">
+    <div class="titulo">{{ bitacora.nombre }}</div>
+    <div class="sub">{{ bitacora.clave }} &nbsp;·&nbsp; Área: {{ bitacora.area.replace('_',' ').title() }} &nbsp;·&nbsp; Revisión mensual</div>
+  </div>
+  <div class="hdr-right">
+    <strong style="font-size:10pt; color:#1a3a6b;">{{ mes_nombre | upper }} {{ anio }}</strong><br>
+    {% if ultimo_reg %}
+      Revisado: {{ ultimo_reg.fecha.strftime('%d/%m/%Y') }}<br>
+      Por: {{ ultimo_reg.user.nombre_completo if ultimo_reg.user else '—' }}
+    {% else %}
+      <span style="color:#dc3545;">Sin registro en este período</span>
+    {% endif %}<br>
+    Generado: {{ now.strftime('%d/%m/%Y %H:%M') }}
+  </div>
+</div>
+
+{% if not ultimo_reg %}
+<p class="sin-reg">No hay registros de caducidades para {{ mes_nombre }} {{ anio }}.</p>
+{% else %}
+
+<!-- Resumen de alertas -->
+{% set cnt_v = namespace(n=0) %}
+{% set cnt_a = namespace(n=0) %}
+{% set cnt_f = namespace(n=0) %}
+{% for item in items %}{% if not item.es_separador %}
+  {% set e = entradas_map.get(item.id) %}
+  {% if e %}
+    {% if e.semaforo == 'verde' %}{% set cnt_v.n = cnt_v.n + 1 %}
+    {% elif e.semaforo == 'amarillo' %}{% set cnt_a.n = cnt_a.n + 1 %}
+    {% elif e.semaforo == 'fiusha' %}{% set cnt_f.n = cnt_f.n + 1 %}
+    {% endif %}
+  {% endif %}
+{% endif %}{% endfor %}
+
+<div style="display:table; width:100%; margin-bottom:8pt; border:0.5pt solid #ccc; border-radius:3pt;">
+  <div style="display:table-cell; text-align:center; padding:5pt 8pt; border-right:0.5pt solid #ccc;">
+    <span class="dot dot-verde"></span>
+    <strong style="font-size:9pt; color:#155724; margin-left:3pt;">{{ cnt_v.n }}</strong>
+    <div style="font-size:6.5pt; color:#555;">Vigentes</div>
+  </div>
+  <div style="display:table-cell; text-align:center; padding:5pt 8pt; border-right:0.5pt solid #ccc;">
+    <span class="dot dot-amarillo"></span>
+    <strong style="font-size:9pt; color:#856404; margin-left:3pt;">{{ cnt_a.n }}</strong>
+    <div style="font-size:6.5pt; color:#555;">Próx. a vencer</div>
+  </div>
+  <div style="display:table-cell; text-align:center; padding:5pt 8pt;">
+    <span class="dot dot-fiusha"></span>
+    <strong style="font-size:9pt; color:#721c24; margin-left:3pt;">{{ cnt_f.n }}</strong>
+    <div style="font-size:6.5pt; color:#555;">Vencidos / urgente</div>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th class="col-num">#</th>
+      <th class="col-stock">Stock</th>
+      <th class="col-nombre">Medicamento / Material</th>
+      <th class="col-pres">Presentación</th>
+      <th class="col-cant">Cant.</th>
+      <th class="col-cad">Fecha cad.</th>
+      <th class="col-lote">Lote</th>
+      <th class="col-sem">Estado</th>
+      <th class="col-obs">Observaciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% set num = namespace(n=0) %}
+    {% for item in items %}
+    {% if item.es_separador %}
+    <tr class="fila-grupo">
+      <td colspan="9">{{ item.nombre }}</td>
+    </tr>
+    {% else %}
+    {% set num.n = num.n + 1 %}
+    {% set e = entradas_map.get(item.id) %}
+    {% if e and e.valor %}
+      {% set datos = e.valor | fromjson %}
+    {% else %}
+      {% set datos = {} %}
+    {% endif %}
+    {% set sem = e.semaforo if e else '' %}
+    <tr class="{{ 'semaforo-' ~ sem if sem }}">
+      <td class="col-num">{{ num.n }}</td>
+      <td class="col-stock">{{ item.cantidad_stock or '—' }}</td>
+      <td class="col-nombre">{{ item.nombre }}</td>
+      <td class="col-pres">{{ item.presentacion or '—' }}</td>
+      <td class="col-cant">{{ datos.get('cant', '—') }}</td>
+      <td class="col-cad" style="font-weight:{{ '700' if sem == 'fiusha' else 'normal' }};">
+        {{ datos.get('fecha_cad', '—') }}
+      </td>
+      <td class="col-lote">{{ datos.get('lote', '—') }}</td>
+      <td class="col-sem" style="text-align:center;">
+        {% if sem %}
+          <span class="dot dot-{{ sem }}"></span>
+          <span style="font-size:6.5pt; margin-left:2pt;">{{ sem | capitalize }}</span>
+        {% else %}—{% endif %}
+      </td>
+      <td class="col-obs">{{ datos.get('obs', '') }}</td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+  </tbody>
+</table>
+
+{% endif %}
+
+<div style="margin-top:16pt; text-align:center;">
+  {% if firma_jefe %}
+  <img src="{{ firma_jefe }}" style="max-height:30pt; max-width:85mm; display:block; margin:0 auto 2pt;">
+  {% else %}
+  <div style="height:32pt;"></div>
+  {% endif %}
+  <div style="border-top:1pt solid #555; padding-top:2pt; font-size:7pt; color:#444; display:inline-block; min-width:75mm;">
+    {{ nombre_jefe }} — Jefe de Enfermería
+  </div>
+</div>
+
+</body>
+</html>

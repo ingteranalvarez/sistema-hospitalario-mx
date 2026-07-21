@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Cloración Semana {{ reg.semana }}/{{ reg.anio }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0">
+      <i class="bi bi-droplet-fill me-2 text-info"></i>
+      Cloración — Semana {{ reg.semana }}/{{ reg.anio }}
+    </h4>
+    <small class="text-muted">{{ reg.fecha_registro.strftime('%d/%m/%Y') }}
+      — {{ reg.realizado_por.nombre_completo if reg.realizado_por else '—' }}
+    </small>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('ctrl_bitacoras.cloracion_pdf', cloracion_id=reg.id, tipo='suministro') }}"
+       class="btn btn-outline-danger btn-sm" target="_blank">
+      <i class="bi bi-file-earmark-pdf"></i> MNT-PR-001-01
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.cloracion_pdf', cloracion_id=reg.id, tipo='libre') }}"
+       class="btn btn-outline-danger btn-sm" target="_blank">
+      <i class="bi bi-file-earmark-pdf"></i> MNT-PR-001-02
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.cloracion_hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Bitácoras
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-7">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold bg-info bg-opacity-10">
+        MNT-PR-001-02 — Cloro residual libre
+      </div>
+      <div class="card-body p-0">
+        {% set lect = reg.lecturas %}
+        {% for s_num, s_info in sistemas.items() %}
+        {% set s_key = 's' ~ s_num %}
+        {% set s_lecturas = lect.get(s_key, []) %}
+        <div class="px-3 pt-2 {% if not loop.last %}border-bottom{% endif %}">
+          <h6 class="fw-semibold text-primary mb-2">{{ s_info.nombre }}</h6>
+          {% if s_lecturas %}
+          <div class="row g-2 mb-2">
+            {% for l in s_lecturas %}
+            <div class="col-auto">
+              <div class="border rounded px-2 py-1 small">
+                <span class="fw-semibold">{{ l.area }}</span><br>
+                <span class="badge
+                  {% if l.rango == '0 – 0.2' %}bg-danger
+                  {% elif l.rango == '0.21 – 1.5' %}bg-success
+                  {% else %}bg-warning text-dark{% endif %}">
+                  {{ l.rango }} ppm
+                </span>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="text-muted small">Sin lecturas registradas.</p>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% if reg.observaciones %}
+    <div class="card">
+      <div class="card-header fw-semibold">Observaciones</div>
+      <div class="card-body">
+        <pre style="white-space:pre-wrap; font-family:inherit; margin:0;">{{ reg.observaciones }}</pre>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-md-5">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold bg-primary bg-opacity-10">
+        MNT-PR-001-01 — Suministro de cloro
+      </div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Contenedor</th><th>Cantidad</th></tr></thead>
+          <tbody>
+            <tr><td>S1 — Algibe 1</td><td>{{ (reg.s1_algibe1|int)~' past.' if reg.s1_algibe1 is not none else '—' }}</td></tr>
+            <tr><td>S1 — Tinaco 1</td><td>{{ (reg.s1_tinaco1|int)~' past.' if reg.s1_tinaco1 is not none else '—' }}</td></tr>
+            <tr class="table-light"><td colspan="2"></td></tr>
+            <tr><td>S2 — Algibe 2</td><td>{{ (reg.s2_algibe2|int)~' past.' if reg.s2_algibe2 is not none else '—' }}</td></tr>
+            <tr><td>S2 — Tinaco 2</td><td>{{ (reg.s2_tinaco2|int)~' past.' if reg.s2_tinaco2 is not none else '—' }}</td></tr>
+            <tr><td>S2 — Tinaco 3</td><td>{{ (reg.s2_tinaco3|int)~' past.' if reg.s2_tinaco3 is not none else '—' }}</td></tr>
+            <tr class="table-light"><td colspan="2"></td></tr>
+            <tr><td>S3 — Tinaco 4</td><td>{{ (reg.s3_tinaco4|int)~' past.' if reg.s3_tinaco4 is not none else '—' }}</td></tr>
+            <tr><td>S3 — Tinaco 5</td><td>{{ (reg.s3_tinaco5|int)~' past.' if reg.s3_tinaco5 is not none else '—' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        Aprobación mensual
+        {% if reg.aprobado_mensual %}
+        <span class="badge bg-success"><i class="bi bi-check2-all"></i> Completa</span>
+        {% else %}
+        <span class="badge bg-warning text-dark">Pendiente</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small">Jefe de Mantenimiento</span>
+            {% if reg.aprobado_jefe %}
+            <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ reg.aprobador_jefe.nombre_completo if reg.aprobador_jefe else '' }}</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="small">Responsable Sanitario</span>
+            {% if reg.aprobado_rs %}
+            <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ reg.aprobador_rs.nombre_completo if reg.aprobador_rs else '' }}</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </div>
+        </div>
+        {% if not reg.aprobado_jefe or not reg.aprobado_rs %}
+        <form method="post" action="{{ url_for('ctrl_bitacoras.cloracion_aprobar', cloracion_id=reg.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-8">
+              <select name="rol" class="form-select form-select-sm">
+                {% if not reg.aprobado_jefe %}<option value="jefe">Jefe de Mantenimiento</option>{% endif %}
+                {% if not reg.aprobado_rs %}<option value="rs">Responsable Sanitario</option>{% endif %}
+              </select>
+            </div>
+            <div class="col-4">
+              <button type="submit" class="btn btn-success btn-sm w-100">Aprobar</button>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <p class="text-muted small mb-0">Aprobado el {{ reg.aprobacion_fecha.strftime('%d/%m/%Y') if reg.aprobacion_fecha else '—' }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ bitacora.nombre }} — {{ mes_nombre }} {{ anio }}</title>
+  <style>
+    @page {
+      size: letter landscape;
+      margin: 1cm 1.2cm 1.5cm 1.2cm;
+      @bottom-left {
+        content: "{{ hms_org_name }}  —  {{ bitacora.clave }}";
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+      @bottom-right {
+        content: "Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 7.5pt; color: #111; }
+
+    .hdr { display: table; width: 100%; border-bottom: 2px solid #1a3a6b; padding-bottom: 5pt; margin-bottom: 8pt; }
+    .hdr-logo { display: table-cell; vertical-align: middle; width: 38mm; }
+    .hdr-logo img { max-width: 34mm; max-height: 14mm; }
+    .hdr-info { display: table-cell; vertical-align: middle; }
+    .titulo { font-size: 10pt; font-weight: bold; text-transform: uppercase; color: #1a3a6b; }
+    .sub { font-size: 7pt; color: #555; margin-top: 1pt; }
+    .hdr-right { display: table-cell; vertical-align: middle; text-align: right;
+                 font-size: 7pt; color: #666; width: 42mm; }
+
+    /* Tabla principal: habitaciones × días */
+    table.matriz {
+      width: 100%; border-collapse: collapse; table-layout: fixed;
+    }
+    table.matriz th, table.matriz td {
+      border: 0.5pt solid #aaa;
+      text-align: center; vertical-align: middle;
+      padding: 1.5pt 1pt; overflow: hidden;
+    }
+    .col-hab  { width: 18mm; text-align: left !important; padding-left: 3pt !important;
+                font-size: 6.5pt; font-weight: bold; }
+    .col-turno { width: 8mm; font-size: 6pt; }
+    .col-dia  { font-size: 6pt; }
+
+    .th-dia    { background: #1a3a6b; color: #fff; font-size: 6pt; font-weight: bold; padding: 2pt 0; }
+    .th-dia-fin { background: #3a5a8b; }
+    .th-dow    { background: #eef2f7; color: #666; font-size: 5.5pt; }
+
+    /* Separador de habitación */
+    .fila-hab-sep td { background: #dce6f5; font-weight: bold; font-size: 6.5pt;
+                       text-align: left !important; padding-left: 3pt !important; color: #1a3a6b; }
+
+    /* Celdas de contenido */
+    .todo-ok   { background: #d4edda; color: #155724; font-weight: bold; font-size: 6pt; }
+    .con-falta { background: #f8d7da; color: #721c24; font-weight: bold; font-size: 6pt; }
+    .sin-reg   { background: #f5f5f5; color: #bbb; font-size: 6pt; }
+    .turno-tm  { background: #fff9e6; }
+    .turno-tv  { background: #e8f4f8; }
+    .turno-tn  { background: #f0eef8; }
+
+    .pie { display: table; width: 100%; margin-top: 10pt; }
+    .pie-cel { display: table-cell; text-align: center; padding: 0 10pt; }
+    .pie-linea { border-top: 1pt solid #555; padding-top: 2pt; margin-top: 20pt;
+                 font-size: 6.5pt; color: #444; display: inline-block; min-width: 65mm; }
+
+    /* Leyenda */
+    .leyenda { font-size: 6pt; color: #555; margin-top: 6pt; }
+    .leyenda span { display: inline-block; width: 8pt; height: 8pt;
+                    border-radius: 2pt; vertical-align: middle; margin-right: 2pt; }
+  </style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"></div>
+  <div class="hdr-info">
+    <div class="titulo">{{ bitacora.nombre }}</div>
+    <div class="sub">{{ bitacora.clave }} &nbsp;·&nbsp; Frecuencia: diaria por turno</div>
+  </div>
+  <div class="hdr-right">
+    <strong style="font-size:9pt; color:#1a3a6b;">{{ mes_nombre | upper }} {{ anio }}</strong><br>
+    {{ hab_registros | length }} registro(s) en el mes<br>
+    Generado: {{ now.strftime('%d/%m/%Y %H:%M') }}
+  </div>
+</div>
+
+{% if not hab_registros %}
+<p style="color:#888; font-style:italic; margin-top:16pt; text-align:center;">
+  No hay registros para este período.
+</p>
+{% else %}
+
+{# Construir lista de días del mes #}
+{% set dias = namespace(lista=[]) %}
+{% set d = namespace(cur=primer_dia) %}
+{% for _ in range(dias_mes) %}
+  {% set dias.lista = dias.lista + [d.cur] %}
+  {% set d.cur = d.cur + timedelta(1) %}
+{% endfor %}
+
+{# Índice: (habitacion, turno, fecha) → registro #}
+{% set idx = namespace(map={}) %}
+{% for r in hab_registros %}
+  {% set key = r.habitacion ~ '|' ~ r.turno ~ '|' ~ r.fecha.strftime('%Y-%m-%d') %}
+  {% set _ = idx.map.update({key: r}) %}
+{% endfor %}
+
+{% set DIAS_SEMANA = ['L','M','X','J','V','S','D'] %}
+
+<table class="matriz">
+  <thead>
+    <tr>
+      <th class="col-hab th-dia" style="text-align:left; padding-left:3pt;">Habitación</th>
+      <th class="col-turno th-dia">Turno</th>
+      {% for dia in dias.lista %}
+      <th class="col-dia th-dia {{ 'th-dia-fin' if dia.weekday() >= 5 }}">{{ dia.day }}</th>
+      {% endfor %}
+    </tr>
+    <tr>
+      <th class="col-hab th-dow" style="text-align:left; padding-left:3pt;"></th>
+      <th class="col-turno th-dow"></th>
+      {% for dia in dias.lista %}
+      <th class="col-dia th-dow">{{ DIAS_SEMANA[dia.weekday()] }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for hab in habitaciones %}
+    {# Separador de habitación #}
+    <tr class="fila-hab-sep">
+      <td colspan="{{ dias_mes + 2 }}">{{ hab | replace('_', ' ') }}</td>
+    </tr>
+    {% for turno in turnos %}
+    <tr class="{{ 'turno-tm' if turno == 'T/M' else ('turno-tv' if turno == 'T/V' else 'turno-tn') }}">
+      <td class="col-hab" style="font-weight:normal; color:#555; font-size:6pt;"></td>
+      <td class="col-turno" style="font-size:6pt; font-weight:bold;">{{ turno }}</td>
+      {% for dia in dias.lista %}
+        {% set key = hab ~ '|' ~ turno ~ '|' ~ dia.strftime('%Y-%m-%d') %}
+        {% set reg = idx.map.get(key) %}
+        {% if reg %}
+          {# Contar items OK vs falta #}
+          {% set emap = entradas_by_reg.get(reg.id, {}) %}
+          {% set ok_count = namespace(n=0) %}
+          {% set falta_count = namespace(n=0) %}
+          {% for item in items %}
+            {% set v = emap.get(item.id) %}
+            {% if v == 'ok' %}{% set ok_count.n = ok_count.n + 1 %}
+            {% elif v == 'falta' %}{% set falta_count.n = falta_count.n + 1 %}
+            {% endif %}
+          {% endfor %}
+          {% if falta_count.n > 0 %}
+          <td class="con-falta" style="{{ 'background:#f0eee8;' if dia.weekday() >= 5 }}">
+            ✗{{ falta_count.n }}
+          </td>
+          {% else %}
+          <td class="todo-ok" style="{{ 'background:#d0e8d5;' if dia.weekday() >= 5 }}">
+            ✓
+          </td>
+          {% endif %}
+        {% else %}
+        <td class="sin-reg" style="{{ 'background:#ebebeb;' if dia.weekday() >= 5 }}">·</td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="leyenda">
+  <span style="background:#d4edda;"></span> Completo (sin faltas) &nbsp;&nbsp;
+  <span style="background:#f8d7da;"></span> Con artículo(s) faltante(s) — número = cantidad de faltas &nbsp;&nbsp;
+  <span style="background:#f5f5f5;"></span> Sin registro ese turno
+</div>
+
+{% endif %}
+
+<!-- Firmas: personal que registró + Jefe de Enfermería -->
+{% set _rol_label = {
+  'enfermeria': 'Enfermera',
+  'medico': 'Médico',
+  'farmacia': 'Farmacéutico',
+  'recepcion': 'Recepcionista',
+  'administrativo': 'Administrativo',
+  'director_medico': 'Director Médico',
+  'responsable_sanitario': 'Responsable Sanitario',
+  'jefe_mantenimiento': 'Jefe de Mantenimiento',
+  'tecnico_mantenimiento': 'Técnico de Mantenimiento',
+  'admin': 'Administrador',
+} %}
+<table style="width:100%; table-layout:fixed; border-collapse:collapse; margin-top:10pt; border-top:0.5pt solid #ccc; padding-top:8pt;">
+  <tr>
+  {% for u in usuarios_firmantes %}
+  <td style="text-align:center; vertical-align:bottom; padding:0 4pt;">
+    {% set _firma = firmas_firmantes.get(u.id) if firmas_firmantes else u.firma_imagen %}
+    {% if _firma %}
+    <img src="{{ _firma }}" style="max-height:26pt; max-width:100%; display:block; margin:0 auto 2pt;">
+    {% else %}
+    <div style="height:28pt;"></div>
+    {% endif %}
+    <div style="border-top:1pt solid #555; padding-top:2pt; font-size:6pt; color:#444; word-break:break-word;">
+      {{ u.nombre_completo }}{% if u.role and u.role.name in _rol_label %} — {{ _rol_label[u.role.name] }}{% endif %}
+    </div>
+  </td>
+  {% endfor %}
+  <td style="text-align:center; vertical-align:bottom; padding:0 4pt;">
+    {% if firma_jefe %}
+    <img src="{{ firma_jefe }}" style="max-height:26pt; max-width:100%; display:block; margin:0 auto 2pt;">
+    {% else %}
+    <div style="height:28pt;"></div>
+    {% endif %}
+    <div style="border-top:1pt solid #555; padding-top:2pt; font-size:6pt; color:#444; word-break:break-word;">
+      {{ nombre_jefe }} — Jefe de Enfermería
+    </div>
+  </td>
+  </tr>
+</table>
+
+</body>
+</html>

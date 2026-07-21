@@ -1,0 +1,598 @@
+{% extends "base.html" %}
+{% from "firma/_firma_badge.html" import firma_badge, firma_modal %}
+{% block title %}Nota pre-anestésica — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Expediente</a>
+    <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">
+      <i class="bi bi-capsule me-2" style="color:var(--brand-blue);"></i>Nota pre-anestésica
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  {% if nota %}
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('expediente.nota_preanestesica_pdf', expediente_id=expediente.id) }}"
+       target="_blank" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+{# ── Formulario ──────────────────────────────────────────────────────────── #}
+{% if nota %}{{ firma_badge(nota, "nota_preanestesica") }}{% endif %}
+
+<form method="POST" id="formNota" class="no-print">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {# ── Datos básicos ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-info-circle me-2"></i>Datos básicos</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="fecha_elaboracion" class="form-control"
+                 value="{{ nota.fecha_elaboracion.strftime('%Y-%m-%dT%H:%M') if nota and nota.fecha_elaboracion else fecha_default }}">
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Anestesiólogo</label>
+          <input type="text" name="nombre_medico" class="form-control"
+                 value="{{ nota.nombre_medico if nota and nota.nombre_medico else nombre_medico_default }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Antecedentes No Patológicos ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-clock-history me-2"></i>Antecedentes No Patológicos</div>
+    <div class="card-body">
+      {% macro si_no_check(campo, label) %}
+      <div class="col-6 col-md-3">
+        <label class="form-label fw-semibold mb-1">{{ label }}</label>
+        <div class="d-flex gap-3">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="{{ campo }}" value="si"
+                   {{ 'checked' if nota and getattr(nota, campo) == 'si' }}>
+            <label class="form-check-label">Sí</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="{{ campo }}" value="no"
+                   {{ 'checked' if nota and getattr(nota, campo) == 'no' }}>
+            <label class="form-check-label">No</label>
+          </div>
+        </div>
+      </div>
+      {% endmacro %}
+      <div class="row g-3">
+        {{ si_no_check('anp_tabaquismo', 'Tabaquismo') }}
+        {{ si_no_check('anp_alcoholismo', 'Alcoholismo') }}
+        {{ si_no_check('anp_farmacodependencia', 'Farmacodependencia') }}
+        {{ si_no_check('anp_transfusiones', 'Transfusiones previas') }}
+      </div>
+    </div>
+  </div>
+
+  {# ── Antecedentes Personales Patológicos ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-hospital me-2"></i>Antecedentes Personales Patológicos</div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:12%">Padecimiento</th>
+              <th style="width:5%" class="text-center">S/N</th>
+              <th>¿Cuál? / Detalle</th>
+              <th style="width:12%">Padecimiento</th>
+              <th style="width:5%" class="text-center">S/N</th>
+              <th>¿Cuál? / Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% macro app_cell(campo, cual, label) %}
+              <td class="fw-semibold small">{{ label }}</td>
+              <td class="text-center">
+                <input class="form-check-input" type="checkbox" name="{{ campo }}" value="si"
+                       {{ 'checked' if nota and getattr(nota, campo) == 'si' }}>
+              </td>
+              <td>
+                <input type="text" name="{{ cual }}" class="form-control form-control-sm"
+                       value="{{ getattr(nota, cual) if nota and getattr(nota, cual) else '' }}"
+                       placeholder="Descripción / Tratamiento">
+              </td>
+            {% endmacro %}
+            <tr>{{ app_cell('app_cardiopatia','app_cardiopatia_cual','Cardiopatía') }}{{ app_cell('app_diabetes','app_diabetes_cual','Diabetes') }}</tr>
+            <tr>{{ app_cell('app_hepatopatia','app_hepatopatia_cual','Hepatopatías') }}{{ app_cell('app_has','app_has_cual','HAS') }}</tr>
+            <tr>{{ app_cell('app_convulsiones','app_convulsiones_cual','Convulsiones') }}{{ app_cell('app_asma','app_asma_cual','Asma') }}</tr>
+            <tr>{{ app_cell('app_paralisis','app_paralisis_cual','Parálisis') }}<td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {# ── Antecedentes ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-clipboard2 me-2"></i>Otros antecedentes relevantes</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Alergias medicamentosas</label>
+          <textarea name="alergias" class="form-control" rows="2"
+                    placeholder="Ninguna conocida">{{ nota.alergias if nota and nota.alergias else alergias_default }}</textarea>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Medicamentos actuales</label>
+          <textarea name="medicamentos" class="form-control" rows="2"
+                    placeholder="Ninguno / lista de medicamentos">{{ nota.medicamentos if nota else '' }}</textarea>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Ayuno (horas)</label>
+          <input type="text" name="ayuno_horas" class="form-control"
+                 value="{{ nota.ayuno_horas if nota else '' }}" placeholder="8">
+        </div>
+        <div class="col-md-10">
+          <label class="form-label fw-semibold">Anestesia previa</label>
+          <textarea name="antec_anest_previa" class="form-control" rows="2"
+                    placeholder="Ninguna / descripción y resultado">{{ nota.antec_anest_previa if nota else '' }}</textarea>
+        </div>
+        {# Cirugía previa #}
+        <div class="col-12"><p class="fw-semibold mb-1 small text-muted">Cirugía previa</p>
+          <div class="row g-2">
+            <div class="col-md-2">
+              <label class="form-label fw-semibold mb-1">¿Sí / No?</label>
+              <div class="d-flex gap-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="cirugia_previa" value="si"
+                         {{ 'checked' if nota and nota.cirugia_previa == 'si' }}>
+                  <label class="form-check-label">Sí</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="cirugia_previa" value="no"
+                         {{ 'checked' if nota and nota.cirugia_previa == 'no' }}>
+                  <label class="form-check-label">No</label>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Fecha</label>
+              <input type="text" name="cirugia_previa_fecha" class="form-control"
+                     value="{{ nota.cirugia_previa_fecha if nota else '' }}" placeholder="mm/aaaa">
+            </div>
+            <div class="col-md-7">
+              <label class="form-label fw-semibold">Tipo / Complicaciones</label>
+              <input type="text" name="cirugia_previa_comp" class="form-control"
+                     value="{{ nota.cirugia_previa_comp if nota else '' }}"
+                     placeholder="Nombre del procedimiento y complicaciones si hubo">
+            </div>
+          </div>
+        </div>
+        {# Marcapasos y lentes #}
+        <div class="col-md-3">
+          <label class="form-label fw-semibold mb-1">Marcapasos</label>
+          <div class="d-flex gap-3">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="marcapasos" value="si"
+                     {{ 'checked' if nota and nota.marcapasos == 'si' }}>
+              <label class="form-check-label">Sí</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="marcapasos" value="no"
+                     {{ 'checked' if nota and nota.marcapasos == 'no' }}>
+              <label class="form-check-label">No</label>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold mb-1">Lentes de contacto</label>
+          <div class="d-flex gap-3">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="lentes_contacto" value="si"
+                     {{ 'checked' if nota and nota.lentes_contacto == 'si' }}>
+              <label class="form-check-label">Sí</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="lentes_contacto" value="no"
+                     {{ 'checked' if nota and nota.lentes_contacto == 'no' }}>
+              <label class="form-check-label">No</label>
+            </div>
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Otros antecedentes</label>
+          <textarea name="antec_otros" class="form-control" rows="2">{{ nota.antec_otros if nota else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Revisión por aparatos ── #}
+  {% macro ap_row(campo, label) %}
+  <tr>
+    <td class="align-middle">{{ label }}</td>
+    <td class="text-center">
+      <div class="d-flex gap-2 justify-content-center">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="{{ campo }}" value="SI"
+                 {{ 'checked' if nota and getattr(nota, campo) == 'SI' }}>
+          <label class="form-check-label">Sí</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="{{ campo }}" value="NO"
+                 {{ 'checked' if nota and getattr(nota, campo) == 'NO' }}>
+          <label class="form-check-label">No</label>
+        </div>
+      </div>
+    </td>
+    <td>
+      <input type="text" name="{{ campo }}_detalle" class="form-control form-control-sm"
+             value="{{ getattr(nota, campo ~ '_detalle') if nota and getattr(nota, campo ~ '_detalle') else '' }}"
+             placeholder="Descripción">
+    </td>
+  </tr>
+  {% endmacro %}
+
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-list-check me-2"></i>Revisión por aparatos y sistemas</div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-bordered mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:30%">Sistema</th>
+              <th style="width:20%" class="text-center">Patología presente</th>
+              <th>Descripción / Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{ ap_row('ap_cardiovascular', 'Cardiovascular (HTA, cardiopatía, arritmia)') }}
+            {{ ap_row('ap_pulmonar', 'Pulmonar (asma, EPOC, infección)') }}
+            {{ ap_row('ap_digestivo', 'Gastrointestinal (reflujo, hernia hiatal)') }}
+            {{ ap_row('ap_neurologico', 'Neurológico (epilepsia, AVE previo)') }}
+            {{ ap_row('ap_endocrino', 'Endocrino (diabetes, tiroideo)') }}
+            {{ ap_row('ap_renal_hepatico', 'Renal / Hepático') }}
+          </tbody>
+        </table>
+      </div>
+      <div class="p-3">
+        <label class="form-label fw-semibold">Otros hallazgos</label>
+        <textarea name="ap_otros" class="form-control" rows="2">{{ nota.ap_otros if nota else '' }}</textarea>
+      </div>
+    </div>
+  </div>
+
+  {# ── Exploración física ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-heart-pulse me-2"></i>Exploración física</div>
+    <div class="card-body">
+      <p class="text-muted small fw-semibold mb-2">Signos vitales</p>
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-2">
+          <label class="form-label fw-semibold">T.A.</label>
+          <input type="text" name="ef_ta" class="form-control"
+                 value="{{ nota.ef_ta if nota else '' }}" placeholder="120/80">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label fw-semibold">F.C.</label>
+          <input type="text" name="ef_fc" class="form-control"
+                 value="{{ nota.ef_fc if nota else '' }}" placeholder="70 lpm">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label fw-semibold">F.R.</label>
+          <input type="text" name="ef_fr" class="form-control"
+                 value="{{ nota.ef_fr if nota else '' }}" placeholder="16 rpm">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label fw-semibold">Temp.</label>
+          <input type="text" name="ef_temperatura" class="form-control"
+                 value="{{ nota.ef_temperatura if nota else '' }}" placeholder="36.5°C">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label fw-semibold">SpO₂</label>
+          <input type="text" name="ef_spo2" class="form-control"
+                 value="{{ nota.ef_spo2 if nota else '' }}" placeholder="98%">
+        </div>
+        <div class="col-6 col-md-1">
+          <label class="form-label fw-semibold">Peso</label>
+          <input type="text" name="ef_peso" class="form-control"
+                 value="{{ nota.ef_peso if nota else '' }}" placeholder="kg">
+        </div>
+        <div class="col-6 col-md-1">
+          <label class="form-label fw-semibold">Talla</label>
+          <input type="text" name="ef_talla" class="form-control"
+                 value="{{ nota.ef_talla if nota else '' }}" placeholder="m">
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Conciencia</label>
+          <input type="text" name="conciencia" class="form-control"
+                 value="{{ nota.conciencia if nota else '' }}" placeholder="Consciente, orientado...">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Cuello</label>
+          <input type="text" name="ef_cuello" class="form-control"
+                 value="{{ nota.ef_cuello if nota else '' }}" placeholder="Normal / Hallazgos">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Tórax</label>
+          <input type="text" name="ef_torax_pa" class="form-control"
+                 value="{{ nota.ef_torax_pa if nota else '' }}" placeholder="Normal / Hallazgos">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Abdomen</label>
+          <input type="text" name="ef_abdomen" class="form-control"
+                 value="{{ nota.ef_abdomen if nota else '' }}" placeholder="Normal / Hallazgos">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Extremidades</label>
+          <input type="text" name="ef_extremidades" class="form-control"
+                 value="{{ nota.ef_extremidades if nota else '' }}" placeholder="Normal / Hallazgos">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Comentarios generales</label>
+          <input type="text" name="ef_comentarios" class="form-control"
+                 value="{{ nota.ef_comentarios if nota else '' }}">
+        </div>
+      </div>
+
+      <p class="text-muted small fw-semibold mb-2">Valoración de vía aérea</p>
+      <div class="row g-3">
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Mallampati</label>
+          <select name="mallampati" class="form-select">
+            <option value="">—</option>
+            {% for v in ['I', 'II', 'III', 'IV'] %}
+            <option value="{{ v }}" {{ 'selected' if nota and nota.mallampati == v }}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Apertura bucal</label>
+          <input type="text" name="apertura_bucal" class="form-control"
+                 value="{{ nota.apertura_bucal if nota else '' }}" placeholder="cm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Dist. TM</label>
+          <input type="text" name="distancia_tm" class="form-control"
+                 value="{{ nota.distancia_tm if nota else '' }}" placeholder="cm">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Movilidad cervical</label>
+          <input type="text" name="movilidad_cervical" class="form-control"
+                 value="{{ nota.movilidad_cervical if nota else '' }}" placeholder="Normal / Limitada">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Prótesis dental</label>
+          <div class="d-flex gap-3 mt-1">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="protesis_dental" value="SI"
+                     {{ 'checked' if nota and nota.protesis_dental == 'SI' }}>
+              <label class="form-check-label">Sí</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="protesis_dental" value="NO"
+                     {{ 'checked' if nota and nota.protesis_dental == 'NO' }}>
+              <label class="form-check-label">No</label>
+            </div>
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Comentarios vía aérea</label>
+          <textarea name="via_aerea_comentarios" class="form-control" rows="2">{{ nota.via_aerea_comentarios if nota else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Estudios preoperatorios ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-file-earmark-text me-2"></i>Estudios preoperatorios</span>
+      <a href="{{ url_for('expediente.otros_documentos', expediente_id=expediente.id) }}"
+         target="_blank" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-paperclip me-1"></i>
+        Ver documentos cargados
+        {% set n_docs = expediente.otros_documentos | length %}
+        {% if n_docs > 0 %}
+        <span class="badge bg-primary ms-1">{{ n_docs }}</span>
+        {% endif %}
+      </a>
+    </div>
+    <div class="card-body">
+      <textarea name="estudios_preoperatorios" class="form-control" rows="4"
+                placeholder="Hb: __ / BH: __ / QS: __ / TP: __ / TTP: __ / ECG: __ / Rx Tórax: __">{{ nota.estudios_preoperatorios if nota else '' }}</textarea>
+    </div>
+  </div>
+
+  {# ── Plan anestésico / Conclusión ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-clipboard2-check me-2"></i>Conclusión y plan anestésico</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label fw-semibold">Diagnóstico preoperatorio</label>
+          <textarea name="dx_preoperatorio" class="form-control" rows="2"
+                    placeholder="{{ diagnostico_default }}">{{ nota.dx_preoperatorio if nota and nota.dx_preoperatorio else '' }}</textarea>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Anestesia planeada</label>
+          <select name="tipo_anestesia" class="form-select">
+            <option value="">— Seleccionar —</option>
+            {% for v in ['General', 'Regional (epidural)', 'Regional (raquídea)', 'Sedación', 'Local', 'Otra'] %}
+            <option value="{{ v }}" {{ 'selected' if nota and nota.tipo_anestesia == v }}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-7">
+          <label class="form-label fw-semibold">Riesgo ASA</label>
+          <div class="d-flex flex-wrap gap-2 mt-1">
+            {% for v in ['I', 'II', 'III', 'IV', 'V', 'VI'] %}
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="riesgo_asa"
+                     id="asa_{{ v }}" value="{{ v }}"
+                     {{ 'checked' if nota and nota.riesgo_asa == v }}>
+              <label class="form-check-label" for="asa_{{ v }}">{{ v }}</label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Medicación preanestésica</label>
+          <textarea name="medicacion_preanestesica" class="form-control" rows="2"
+                    placeholder="Ej: Midazolam 2mg IV, Ondansetrón 4mg IV...">{{ nota.medicacion_preanestesica if nota else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Plan y observaciones adicionales</label>
+          <textarea name="plan" class="form-control" rows="3">{{ nota.plan if nota else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2 mb-4">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary">Cancelar</a>
+    {% if not (nota and nota.firmado) and puede_editar %}
+    <button type="submit" class="btn btn-brand px-5">
+      <i class="bi bi-floppy me-1"></i>Guardar
+    </button>
+    {% elif not puede_editar %}
+    <span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura</span>
+    {% endif %}
+  </div>
+</form>
+
+{% if nota and nota.firmado %}
+<script>
+  document.querySelectorAll('#formNota input, #formNota textarea, #formNota select')
+    .forEach(el => el.setAttribute('disabled', true));
+</script>
+{% endif %}
+{{ firma_modal() }}
+
+{# ── Impresión ──────────────────────────────────────────────────────────── #}
+{% if nota %}
+<div class="print-area">
+  <div class="text-center mb-4 pb-3 border-bottom">
+    <h5 class="fw-bold mb-0 text-uppercase">{{ hms_org_name }}</h5>
+    <p class="small mb-0">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <h6 class="fw-bold text-uppercase mt-2 mb-0">Nota Pre-Anestésica</h6>
+    <p class="font-monospace small text-muted mt-1 mb-0">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+
+  {% macro fila(label, valor) %}
+  <tr><td style="width:35%; font-weight:600; padding:3px 6px; border:1px solid #ccc;">{{ label }}</td>
+      <td style="padding:3px 6px; border:1px solid #ccc; white-space:pre-wrap;">{{ valor or '—' }}</td></tr>
+  {% endmacro %}
+
+  <table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+    {{ fila('Fecha', nota.fecha_elaboracion.strftime('%d/%m/%Y %H:%M') if nota.fecha_elaboracion else '—') }}
+    {{ fila('Anestesiólogo', nota.nombre_medico) }}
+    {{ fila('Paciente', patient.nombre_completo) }}
+    {{ fila('Alergias', nota.alergias) }}
+    {{ fila('Medicamentos actuales', nota.medicamentos) }}
+    {{ fila('Ayuno (horas)', nota.ayuno_horas) }}
+    {{ fila('Anestesias/cirugías previas', nota.antec_anest_previa) }}
+    {% if nota.antec_otros %}{{ fila('Otros antecedentes', nota.antec_otros) }}{% endif %}
+  </table>
+
+  <p class="doc-section-title mt-3">Revisión por aparatos y sistemas</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+    <thead><tr>
+      <th style="border:1px solid #000; padding:3px 6px; width:35%;">Sistema</th>
+      <th style="border:1px solid #000; padding:3px 6px; width:15%; text-align:center;">¿Patología?</th>
+      <th style="border:1px solid #000; padding:3px 6px;">Detalle</th>
+    </tr></thead>
+    <tbody>
+      {% for campo, label in [
+        ('ap_cardiovascular', 'Cardiovascular'),
+        ('ap_pulmonar', 'Pulmonar'),
+        ('ap_digestivo', 'Gastrointestinal'),
+        ('ap_neurologico', 'Neurológico'),
+        ('ap_endocrino', 'Endocrino'),
+        ('ap_renal_hepatico', 'Renal / Hepático'),
+      ] %}
+      <tr>
+        <td style="border:1px solid #000; padding:3px 6px;">{{ label }}</td>
+        <td style="border:1px solid #000; padding:3px 6px; text-align:center;">{{ getattr(nota, campo) or '—' }}</td>
+        <td style="border:1px solid #000; padding:3px 6px;">{{ getattr(nota, campo ~ '_detalle') or '' }}</td>
+      </tr>
+      {% endfor %}
+      {% if nota.ap_otros %}
+      <tr>
+        <td colspan="3" style="border:1px solid #000; padding:3px 6px;">Otros: {{ nota.ap_otros }}</td>
+      </tr>
+      {% endif %}
+    </tbody>
+  </table>
+
+  <p class="doc-section-title mt-3">Exploración física</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:8pt;">
+    <tr>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:14%;"><b>T.A.</b><br>{{ nota.ef_ta or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:14%;"><b>F.C.</b><br>{{ nota.ef_fc or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:14%;"><b>F.R.</b><br>{{ nota.ef_fr or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:14%;"><b>Temp.</b><br>{{ nota.ef_temperatura or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:14%;"><b>SpO₂</b><br>{{ nota.ef_spo2 or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px; width:14%;"><b>Peso</b><br>{{ nota.ef_peso or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Talla</b><br>{{ nota.ef_talla or '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Mallampati</b><br>{{ nota.mallampati or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Apertura bucal</b><br>{{ nota.apertura_bucal or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Dist. TM</b><br>{{ nota.distancia_tm or '—' }}</td>
+      <td style="border:1px solid #ccc; padding:3px 6px;"><b>Mov. cervical</b><br>{{ nota.movilidad_cervical or '—' }}</td>
+      <td colspan="3" style="border:1px solid #ccc; padding:3px 6px;"><b>Prótesis dental</b><br>{{ nota.protesis_dental or '—' }}</td>
+    </tr>
+    {% if nota.via_aerea_comentarios %}
+    <tr><td colspan="7" style="border:1px solid #ccc; padding:3px 6px;"><b>Comentarios vía aérea:</b> {{ nota.via_aerea_comentarios }}</td></tr>
+    {% endif %}
+  </table>
+
+  {% if nota.estudios_preoperatorios %}
+  <p class="doc-section-title mt-3">Estudios preoperatorios</p>
+  <p style="white-space:pre-wrap; border:1px solid #ccc; padding:4px 6px;">{{ nota.estudios_preoperatorios }}</p>
+  {% endif %}
+
+  <p class="doc-section-title mt-3">Plan anestésico</p>
+  <table style="width:100%; border-collapse:collapse;">
+    {{ fila('Tipo de anestesia', nota.tipo_anestesia) }}
+    {{ fila('Riesgo ASA', nota.riesgo_asa) }}
+    {{ fila('Plan y observaciones', nota.plan) }}
+  </table>
+
+  <div class="row mt-4 gx-4">
+    <div class="col-5 offset-7 text-center">
+      <div class="border-top pt-2 mt-4">
+        <p class="mb-0 small fw-semibold">{{ nota.nombre_medico or nombre_medico_default }}</p>
+        <p class="mb-0 small text-muted">Nombre, firma y sello del anestesiólogo</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.doc-text p, .doc-text li { text-align: justify; line-height: 1.65; margin-bottom: 0.5rem; }
+.doc-section-title { font-weight: 700; text-transform: uppercase; font-size: 9pt; margin-bottom: 0.2rem; }
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { display: block !important; padding: 0; margin: 0; }
+  body { font-size: 10.5pt; }
+}
+.print-area { display: none; }
+</style>
+{% endblock %}

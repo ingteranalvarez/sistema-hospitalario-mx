@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Calibración — {{ reg.equipo or 'Equipo' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-sliders me-2 text-primary"></i>{{ reg.equipo or 'Calibración' }}</h4>
+    <small class="text-muted">{{ reg.fecha.strftime('%d/%m/%Y') }} · {{ reg.empresa or '—' }}</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ctrl_bitacoras.calibracion_pdf', cal_id=reg.id) }}"
+       class="btn btn-outline-danger btn-sm" target="_blank">
+      <i class="bi bi-file-earmark-pdf"></i> PDF
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.calibracion_hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Calibración
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-7">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Datos de la calibración</div>
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-6"><div class="text-muted small">Equipo</div><div class="fw-semibold">{{ reg.equipo or '—' }}</div></div>
+          <div class="col-6"><div class="text-muted small">No. de serie</div><div>{{ reg.numero_serie or '—' }}</div></div>
+          <div class="col-6"><div class="text-muted small">Empresa calibradora</div><div>{{ reg.empresa or '—' }}</div></div>
+          <div class="col-6"><div class="text-muted small">No. de certificado</div><div>{{ reg.certificado_num or '—' }}</div></div>
+          <div class="col-6"><div class="text-muted small">Resultado</div>
+            <div>
+              {% if reg.resultado == 'conforme' %}<span class="badge bg-success">Conforme</span>
+              {% elif reg.resultado == 'ajustado' %}<span class="badge bg-warning text-dark">Ajustado</span>
+              {% elif reg.resultado == 'no_conforme' %}<span class="badge bg-danger">No conforme</span>
+              {% else %}—{% endif %}
+            </div>
+          </div>
+          <div class="col-6"><div class="text-muted small">Próxima calibración</div><div>{{ reg.proxima_cal.strftime('%d/%m/%Y') if reg.proxima_cal else '—' }}</div></div>
+        </div>
+        {% if reg.observaciones %}
+        <hr class="my-2">
+        <div class="text-muted small mb-1">Observaciones</div>
+        <div style="white-space:pre-wrap;">{{ reg.observaciones }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        Aprobación
+        {% if reg.aprobado_jefe %}<span class="badge bg-success"><i class="bi bi-check2-all"></i> Aprobado</span>
+        {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+      </div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="small">Jefe de Mantenimiento</span>
+          {% if reg.aprobado_jefe %}
+          <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ reg.aprobador_jefe.nombre_completo if reg.aprobador_jefe else '' }}</span>
+          {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+        </div>
+        {% if not reg.aprobado_jefe %}
+        <form method="post" action="{{ url_for('ctrl_bitacoras.calibracion_aprobar', cal_id=reg.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-success btn-sm w-100">Aprobar como Jefe de Mantenimiento</button>
+        </form>
+        {% else %}
+        <p class="text-muted small mb-0">Aprobado el {{ reg.aprobacion_fecha.strftime('%d/%m/%Y') if reg.aprobacion_fecha else '—' }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

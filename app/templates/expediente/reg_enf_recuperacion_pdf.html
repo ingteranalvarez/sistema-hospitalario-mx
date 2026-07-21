@@ -1,0 +1,113 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Registro de Enfermería — Recuperación Post-Quirúrgica{% endblock %}
+{% block doc_tipo %}Registro de Enfermería — Recuperación{% endblock %}
+{% block doc_name_footer %}Registro Enfermería Recuperación{% endblock %}
+{% block patient_table %}{% endblock %}
+
+{% block extra_styles %}
+table.rc-tbl { width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8.5pt; }
+table.rc-tbl th, table.rc-tbl td { border:1px solid #000; padding:2px 5px; }
+table.rc-tbl th { background:#f0f0f0; text-transform:uppercase; }
+.rc-section { font-weight:bold; text-transform:uppercase; background:#e8e8e8;
+              padding:3px 6px; margin:4pt 0 0; border:1px solid #000; font-size:9pt; }
+{% endblock %}
+
+{% block content %}
+
+  {# Datos del paciente #}
+  <table class="rc-tbl">
+    <tr>
+      <td style="width:38%;"><b>Paciente:</b> {{ patient.nombre_completo }}</td>
+      <td style="width:14%;"><b>Edad:</b> {{ patient.edad or '___' }} años</td>
+      <td style="width:8%;"><b>Sexo:</b> {{ 'M' if patient.sexo == 'M' else 'F' if patient.sexo == 'F' else '___' }}</td>
+      <td><b>Fecha:</b> ___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico / Procedimiento:</b> {{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>Alergias:</b> {{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+    <tr>
+      <td><b>Cirujano:</b> ____________________</td>
+      <td><b>Anestesiólogo:</b> ____________________</td>
+      <td colspan="2"><b>Tipo anestesia:</b> ________________________</td>
+    </tr>
+    <tr>
+      <td><b>Hora ingreso:</b> _______</td>
+      <td><b>Hora egreso:</b> _______</td>
+      <td colspan="2"><b>Destino:</b> ☐ Piso &nbsp; ☐ UCIQ &nbsp; ☐ Domicilio &nbsp; ☐ Otro</td>
+    </tr>
+  </table>
+
+  {# Signos vitales: 6 parámetros × 10 horas #}
+  {% set sv_params = ['Presión arterial','FC (lpm)','FR (rpm)','Temperatura (°C)','SpO₂ (%)','EVA'] %}
+  <p class="rc-section">Signos Vitales Post-operatorios</p>
+  <table class="rc-tbl" style="font-size:8pt;">
+    <tr>
+      <th style="width:22%;">Parámetro</th>
+      {% for j in range(10) %}<th style="text-align:center; width:7.8%;">Hora</th>{% endfor %}
+    </tr>
+    {% for p in sv_params %}
+    <tr style="height:16pt;">
+      <td>{{ p }}</td>
+      {% for _ in range(10) %}<td></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Aldrete #}
+  <p class="rc-section">Valoración de Aldrete</p>
+  <table class="rc-tbl" style="font-size:8pt;">
+    <tr>
+      <th style="width:22%;">Criterio</th>
+      <th>Descripción</th>
+      <th style="width:8%; text-align:center;">Pts</th>
+      <th style="width:12%; text-align:center;">Resultado</th>
+    </tr>
+    {% set aldrete = [
+      ('Actividad muscular', [('No mueve las extremidades','0'),('Mueve 2 extremidades','1'),('Mueve las 4 extremidades','2')]),
+      ('Respiración',        [('No respira espontáneamente','0'),('Limitada / disnea','1'),('Amplia y tose libremente','2')]),
+      ('Circulación',        [('T.A. ±50%','0'),('T.A. ±20–49%','1'),('T.A. ±20%','2')]),
+      ('Conciencia',         [('No responde','0'),('Responde al llamado','1'),('Despierto y contesta','2')]),
+      ('Oxigenación',        [('SpO₂ <90%','0'),('SpO₂ 90–94% con O₂','1'),('SpO₂ 95–100%','2')]),
+    ] %}
+    {% for criterio, niveles in aldrete %}
+    {% for desc, pts in niveles %}
+    <tr style="height:13pt;">
+      {% if loop.index0 == 0 %}<td rowspan="3" style="font-weight:bold; vertical-align:middle;">{{ criterio }}</td>{% endif %}
+      <td>{{ desc }}</td>
+      <td style="text-align:center;">{{ pts }}</td>
+      {% if loop.index0 == 0 %}<td rowspan="3" style="text-align:center; vertical-align:middle;"></td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% endfor %}
+    <tr style="background:#f8f8e8;">
+      <td colspan="2" style="font-weight:bold; text-align:right;">TOTAL ALDRETE &nbsp;(Alta ≥ 9 puntos)</td>
+      <td colspan="2" style="border:2px solid #000; text-align:center; height:24pt;"></td>
+    </tr>
+  </table>
+
+  {# Reporte por turno + firmas #}
+  {% set turnos = ['Matutino','Vespertino','Nocturno'] %}
+  <p class="rc-section">Reporte de Enfermería</p>
+  <table class="rc-tbl" style="font-size:8pt; table-layout:fixed;">
+    <tr>
+      {% for t in turnos %}<th style="background:#fafafa; text-align:center; width:33%;">Turno {{ t }}</th>{% endfor %}
+    </tr>
+    <tr>
+      {% for _ in turnos %}<td style="height:50pt; vertical-align:top;"></td>{% endfor %}
+    </tr>
+    <tr>
+      {% for _ in turnos %}
+      <td style="font-size:7.5pt; vertical-align:top;">
+        Enfermera(o): ___________________________<br>
+        Cédula: ____________ &nbsp; Firma: ______________<br>
+        Supervisor: ____________________________
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
+
+{% endblock %}
+
+{% block firma %}{% endblock %}

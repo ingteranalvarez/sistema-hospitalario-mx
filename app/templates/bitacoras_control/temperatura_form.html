@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Análisis Mensual de Temperatura{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-thermometer-half me-2 text-danger"></i>Análisis Mensual de Temperatura</h4>
+    <small class="text-muted">Sube el archivo del termómetro (RC-5 / GSP-6G) — la gráfica y las estadísticas se generan solas</small>
+  </div>
+  <a href="{{ url_for('ctrl_bitacoras.temperatura_hub') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Temperatura
+  </a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" id="formTemp">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Equipo / área <span class="text-danger">*</span></label>
+          <select name="equipo_tipo" id="equipo_tipo" class="form-select" required onchange="onEquipo()">
+            <option value="">— Seleccionar —</option>
+            {% for val, label in equipos %}
+            <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Mes <span class="text-danger">*</span></label>
+          <select name="mes" class="form-select" required>
+            {% set meses = ['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'] %}
+            {% for m in range(1, 13) %}
+            <option value="{{ m }}" {{ 'selected' if m == mes_actual }}>{{ meses[m] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Año <span class="text-danger">*</span></label>
+          <select name="anio" class="form-select" required>
+            {% for y in range(2024, 2028) %}
+            <option value="{{ y }}" {{ 'selected' if y == anio_actual }}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Fecha de realización del reporte</label>
+          <input type="date" name="fecha_reporte" class="form-control" value="{{ hoy.isoformat() }}">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Archivo del termómetro (.xls / .xlsx) <span class="text-danger">*</span></label>
+        <input type="file" name="archivo_excel" id="archivo_excel" class="form-control"
+               accept=".xls,.xlsx" required>
+        <div class="form-text">Exportación cruda del RC-5 / GSP-6G. Se lee la serie del mes completo y se dibuja la gráfica automáticamente.</div>
+      </div>
+
+      {# ── Formato del reporte (se imprime en el PDF) ── #}
+      <div class="card border-light mb-3">
+        <div class="card-header fw-semibold small bg-light text-dark">
+          <i class="bi bi-file-earmark-text me-1"></i>Formato del reporte (se imprime en el PDF)
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label small">Clave del documento</label>
+              <input type="text" name="clave_doc" id="clave_doc" class="form-control form-control-sm" placeholder="TBD">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Referencia de temperatura</label>
+              <input type="text" name="ref_temp" id="ref_temp" class="form-control form-control-sm" placeholder="≤ 7°C / 15°C - 30°C">
+            </div>
+            <div class="col-md-4" id="ref_hum_wrap" style="display:none;">
+              <label class="form-label small">Referencia de humedad</label>
+              <input type="text" name="ref_humedad" id="ref_humedad" class="form-control form-control-sm" placeholder=">65%">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# ── Estadísticas (auto desde el archivo; ajustables) ── #}
+      <div class="card border-light mb-3">
+        <div class="card-header fw-semibold small bg-light text-dark">
+          <i class="bi bi-graph-up me-1"></i>Estadísticas del mes
+          <span class="text-secondary fw-normal ms-2">(se calculan del archivo; déjalas vacías para usar el cálculo automático)</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small">Modelo del equipo</label>
+              <input type="text" name="modelo_equipo" id="modelo_equipo" class="form-control form-control-sm" placeholder="RC-5 / GSP-6G">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Número de serie</label>
+              <input type="text" name="numero_serie" id="numero_serie" class="form-control form-control-sm" placeholder="S/N del dispositivo">
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-3">
+              <label class="form-label small">Temp. Máxima (°C)</label>
+              <input type="number" name="temp_max" class="form-control form-control-sm" step="0.1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Temp. Mínima (°C)</label>
+              <input type="number" name="temp_min" class="form-control form-control-sm" step="0.1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Temp. Promedio (°C)</label>
+              <input type="number" name="temp_avg" class="form-control form-control-sm" step="0.1">
+            </div>
+          </div>
+          <div class="row g-3 mt-1" id="humedad_fields" style="display:none;">
+            <div class="col-md-3">
+              <label class="form-label small">Humedad Máx. (%RH)</label>
+              <input type="number" name="hum_max" class="form-control form-control-sm" step="0.1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Humedad Mín. (%RH)</label>
+              <input type="number" name="hum_min" class="form-control form-control-sm" step="0.1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Humedad Prom. (%RH)</label>
+              <input type="number" name="hum_avg" class="form-control form-control-sm" step="0.1">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# ── Firmantes ── #}
+      <div class="card border-light mb-3">
+        <div class="card-header fw-semibold small bg-light text-dark">
+          <i class="bi bi-pen me-1"></i>Firmantes (nombres que se imprimen bajo cada firma)
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small">Quién realizó el reporte</label>
+              <input type="text" name="firma_realizo_nombre" class="form-control form-control-sm"
+                     value="{{ current_user.nombre_completo }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Responsable Sanitario</label>
+              <input type="text" name="firma_rs_nombre" class="form-control form-control-sm"
+                     value="">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Rol del 3er firmante</label>
+              <input type="text" name="firma_tercero_rol" id="firma_tercero_rol" class="form-control form-control-sm"
+                     placeholder="Jefe de Cocina / Auxiliar Sanitario">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Nombre del 3er firmante</label>
+              <input type="text" name="firma_tercero_nombre" class="form-control form-control-sm" placeholder="(opcional)">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Observaciones</label>
+        <textarea name="observaciones" class="form-control" rows="2"
+                  placeholder="Incidencias del mes, interrupciones de energía, etc."></textarea>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.temperatura_hub') }}" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" id="btnGuardar" class="btn btn-danger">
+          <i class="bi bi-save"></i> Generar reporte
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const AREA_META = {{ area_meta | tojson }};
+
+function onEquipo() {
+  const tipo = document.getElementById('equipo_tipo').value;
+  const m = AREA_META[tipo];
+  const humStats = document.getElementById('humedad_fields');
+  const refHumWrap = document.getElementById('ref_hum_wrap');
+  if (!m) { humStats.style.display = 'none'; refHumWrap.style.display = 'none'; return; }
+
+  // Prefill: rellena si está vacío O si el valor actual es un default de otro
+  // equipo (es decir, lo puso este mismo prefill). Nunca pisa texto del usuario.
+  const fill = (id, key, val) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const cur = el.value.trim();
+    const defaults = Object.values(AREA_META).map(x => x[key] || '').filter(Boolean);
+    if (!cur || defaults.includes(cur)) el.value = val || '';
+  };
+  fill('clave_doc', 'clave', m.clave);
+  fill('ref_temp', 'ref_temp', m.ref_temp);
+  fill('modelo_equipo', 'modelo_equipo', m.modelo_equipo);
+  fill('firma_tercero_rol', 'tercero_rol', m.tercero_rol);
+
+  const hum = !!m.tiene_humedad;
+  humStats.style.display = hum ? '' : 'none';
+  refHumWrap.style.display = hum ? '' : 'none';
+  fill('ref_humedad', 'ref_humedad', hum ? (m.ref_humedad || '') : '');
+}
+
+document.getElementById('formTemp').addEventListener('submit', function() {
+  const btn = document.getElementById('btnGuardar');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Procesando archivo…'; }
+});
+</script>
+{% endblock %}

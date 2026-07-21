@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Control de Plagas{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-bug me-2 text-warning"></i>Control de Plagas</h4>
+    <small class="text-muted">Registro de visitas de fumigación y desratización</small>
+  </div>
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <select name="anio" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for y in range(2024, 2028) %}
+        <option value="{{ y }}" {{ 'selected' if y == anio }}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <a href="{{ url_for('ctrl_bitacoras.plagas_nuevo') }}" class="btn btn-warning btn-sm">
+      <i class="bi bi-plus-circle"></i> Nuevo registro
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Control
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Fecha</th><th>Empresa</th><th>Técnico</th><th>Tipo</th>
+            <th>Certificado</th><th>Aprobación</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in registros %}
+          <tr>
+            <td class="fw-semibold">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+            <td>{{ r.empresa or '—' }}</td>
+            <td class="small">{{ r.tecnico or '—' }}</td>
+            <td>
+              {% if r.tipo_servicio == 'fumigacion' %}<span class="badge bg-warning text-dark">Fumigación</span>
+              {% elif r.tipo_servicio == 'desratizacion' %}<span class="badge bg-secondary">Desratización</span>
+              {% elif r.tipo_servicio == 'ambos' %}<span class="badge bg-dark">Fumigación + Desrat.</span>
+              {% else %}—{% endif %}
+            </td>
+            <td class="small">{{ r.certificado_num or '—' }}</td>
+            <td>
+              {% if r.aprobado_completo %}<span class="badge bg-success">Aprobado</span>
+              {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('ctrl_bitacoras.plagas_detalle', plagas_id=r.id) }}"
+                   class="btn btn-outline-primary btn-sm py-0 px-1" title="Ver"><i class="bi bi-eye"></i></a>
+                <a href="{{ url_for('ctrl_bitacoras.plagas_pdf', plagas_id=r.id) }}"
+                   class="btn btn-outline-danger btn-sm py-0 px-1" title="PDF" target="_blank">
+                  <i class="bi bi-file-earmark-pdf"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4">
+              Sin registros en {{ anio }}. <a href="{{ url_for('ctrl_bitacoras.plagas_nuevo') }}">Agregar el primero</a>.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

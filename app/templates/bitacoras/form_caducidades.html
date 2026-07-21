@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}{{ bitacora.nombre }} — Nuevo registro{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+  .semaforo-dot { width:18px; height:18px; border-radius:50%; display:inline-block; border:1px solid #ccc; }
+  .semaforo-verde   { background-color: #198754; border-color: #198754; }
+  .semaforo-amarillo{ background-color: #ffc107; border-color: #ffc107; }
+  .semaforo-fiusha  { background-color: #d63384; border-color: #d63384; }
+  .semaforo-vacio   { background-color: #dee2e6; }
+  .grupo-header td  { background-color: #e9ecef; font-weight: 700; font-size: 0.8rem;
+                      text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand-gray); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-capsule me-2" style="color: var(--brand-blue);"></i>{{ bitacora.nombre }}
+    </h2>
+    <small class="text-muted">{{ bitacora.clave }} · Nuevo registro</small>
+  </div>
+  <a href="{{ url_for('bitacoras.detalle', bitacora_id=bitacora.id) }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Cancelar
+  </a>
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start mb-3">
+  <i class="bi bi-circle-fill mt-1" style="color:#198754;font-size:0.75rem;"></i>
+  <i class="bi bi-circle-fill mt-1" style="color:#ffc107;font-size:0.75rem;"></i>
+  <i class="bi bi-circle-fill mt-1" style="color:#d63384;font-size:0.75rem;"></i>
+  <div class="ms-1">
+    Semaforo: <strong style="color:#198754;">Verde</strong> = >1 año ·
+    <strong style="color:#ffc107;">Amarillo</strong> = 6 meses–1 año ·
+    <strong style="color:#d63384;">Fiusha</strong> = &lt;6 meses
+  </div>
+</div>
+
+<form method="POST" id="form-bitacora">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="pin" id="pin-hidden">
+  <input type="hidden" name="duracion_segundos" id="duracion-seg">
+
+  <div class="card mb-3">
+    <div class="card-body row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label fw-semibold">Fecha de revisión</label>
+        <input type="text" id="fecha-input" name="fecha" class="form-control"
+               value="{{ hoy }}" required autocomplete="off">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">Observaciones <span class="text-muted fw-normal">(opcional)</span></label>
+        <input type="text" name="observaciones" class="form-control" placeholder="Notas adicionales...">
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-table me-2"></i>Inventario y caducidades</div>
+    <div class="table-responsive">
+      <table class="table table-bordered mb-0 align-middle small">
+        <thead class="table-light">
+          <tr>
+            <th style="width:60px;">Stock</th>
+            <th>Material / Medicamento</th>
+            <th style="width:70px;">Presentación</th>
+            <th style="width:90px;" class="text-center">Cant. existente</th>
+            <th style="width:35px;" class="text-center">🚦</th>
+            <th style="width:130px;">Fecha caducidad</th>
+            <th style="width:110px;">N° Lote</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items_all %}
+            {% if item.es_separador %}
+            <tr class="grupo-header">
+              <td colspan="7"><i class="bi bi-folder2-open me-1"></i>{{ item.nombre }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td class="text-center text-muted">{{ item.cantidad_stock or '—' }}</td>
+              <td class="fw-semibold">{{ item.nombre }}</td>
+              <td class="text-muted small">{{ item.presentacion or '—' }}</td>
+              <td class="text-center">
+                <input type="number" name="cant_{{ item.id }}" class="form-control form-control-sm"
+                       min="0" style="width:70px;margin:auto;" placeholder="0">
+              </td>
+              <td class="text-center">
+                <span class="semaforo-dot semaforo-vacio" id="sem_{{ item.id }}"></span>
+              </td>
+              <td>
+                <input type="text" name="fecha_cad_{{ item.id }}" id="fcad_{{ item.id }}"
+                       class="form-control form-control-sm flatpickr-cad" autocomplete="off"
+                       data-item="{{ item.id }}">
+              </td>
+              <td>
+                <input type="text" name="lote_{{ item.id }}" class="form-control form-control-sm"
+                       placeholder="Lote">
+              </td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end">
+    <button type="button" class="btn btn-brand px-4" id="btn-firmar">
+      <i class="bi bi-pen me-2"></i>Guardar y Firmar con PIN
+    </button>
+  </div>
+</form>
+
+<!-- Modal PIN -->
+<div class="modal fade" id="modalPin" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title"><i class="bi bi-shield-lock me-2"></i>Confirmar con PIN</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Ingresa tu PIN de firma</label>
+        <input type="password" id="pin-input" class="form-control form-control-lg text-center"
+               maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="••••" autocomplete="off">
+        <div class="invalid-feedback">PIN incorrecto o inválido.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-brand" id="btn-confirmar-pin">Firmar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+<script>
+flatpickr('#fecha-input', { dateFormat: 'd/m/Y', locale: 'es', allowInput: true });
+
+function calcSemaforo(dateStr) {
+  if (!dateStr) return null;
+  const parts = dateStr.split('/');
+  if (parts.length !== 3) return null;
+  const cad = new Date(parts[2], parts[1]-1, parts[0]);
+  const hoy = new Date();
+  hoy.setHours(0,0,0,0);
+  const dias = (cad - hoy) / (1000*60*60*24);
+  if (dias > 365) return 'verde';
+  if (dias > 180) return 'amarillo';
+  return 'fiusha';
+}
+
+function actualizarSemaforo(itemId, dateStr) {
+  const dot = document.getElementById('sem_' + itemId);
+  if (!dot) return;
+  dot.className = 'semaforo-dot';
+  const s = calcSemaforo(dateStr);
+  if (s) dot.classList.add('semaforo-' + s);
+  else dot.classList.add('semaforo-vacio');
+}
+
+document.querySelectorAll('.flatpickr-cad').forEach(el => {
+  const itemId = el.dataset.item;
+  flatpickr(el, {
+    dateFormat: 'd/m/Y', locale: 'es', allowInput: true,
+    onChange: function(selectedDates, dateStr) {
+      actualizarSemaforo(itemId, dateStr);
+    }
+  });
+  el.addEventListener('input', function() {
+    actualizarSemaforo(itemId, this.value);
+  });
+});
+
+const modal = new bootstrap.Modal(document.getElementById('modalPin'));
+
+document.getElementById('btn-firmar').addEventListener('click', function () {
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-input').classList.remove('is-invalid');
+  modal.show();
+  setTimeout(() => document.getElementById('pin-input').focus(), 400);
+});
+
+document.getElementById('btn-confirmar-pin').addEventListener('click', function () {
+  const pin = document.getElementById('pin-input').value.trim();
+  if (pin.length < 4) {
+    document.getElementById('pin-input').classList.add('is-invalid');
+    return;
+  }
+  document.getElementById('pin-hidden').value = pin;
+  document.getElementById('duracion-seg').value = Math.round((Date.now() - _t0) / 1000);
+  modal.hide();
+  document.getElementById('form-bitacora').submit();
+});
+
+document.getElementById('pin-input').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') document.getElementById('btn-confirmar-pin').click();
+});
+</script>
+<script>const _t0 = Date.now();</script>
+{% endblock %}

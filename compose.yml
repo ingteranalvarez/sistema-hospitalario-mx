@@ -1,0 +1,30 @@
+services:
+  app:
+    image: ghcr.io/sistema-hospitalario-mx/sistema-hospitalario-mx:latest
+    build:
+      context: .
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-demo-insecure-change-me}
+      HMS_ORG_NAME: ${HMS_ORG_NAME:-Clínica Demo MX}
+      HMS_ORG_LEGAL_NAME: ${HMS_ORG_LEGAL_NAME:-Clínica Demo MX S.A. de C.V.}
+      HMS_ORG_ADDRESS: ${HMS_ORG_ADDRESS:-Dirección demo, México}
+      HMS_ORG_PHONE: ${HMS_ORG_PHONE:-}
+      HMS_ORG_WEBSITE: ${HMS_ORG_WEBSITE:-http://localhost:5000}
+      HMS_LOGO_URL: ${HMS_LOGO_URL:-}
+      HMS_ICON_URL: ${HMS_ICON_URL:-}
+      HMS_COUNTRY: ${HMS_COUNTRY:-MX}
+      HMS_TIMEZONE: ${HMS_TIMEZONE:-America/Mexico_City}
+      HMS_PROFILE: ${HMS_PROFILE:-demo}
+      HMS_SEED_DEMO: ${HMS_SEED_DEMO:-1}
+      HMS_AUTO_INIT: "0"
+      DATABASE_URL: sqlite:////data/hms_mx.db
+      UPLOAD_FOLDER: /data/uploads
+      LOG_DIR: /data/logs
+    ports:
+      - "5000:5000"
+    volumes:
+      - hms_data:/data
+    restart: unless-stopped
+
+volumes:
+  hms_data:

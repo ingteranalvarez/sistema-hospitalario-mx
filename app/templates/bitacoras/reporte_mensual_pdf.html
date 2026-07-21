@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Reporte Mensual de Bitácoras</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1.2cm 1.8cm 1.8cm 1.8cm;
+      @bottom-left {
+        content: "{{ hms_org_name }}  —  {{ hms_org_legal_name }}";
+        font-family: Arial, sans-serif;
+        font-size: 6.5pt;
+        color: #888;
+        vertical-align: top;
+      }
+      @bottom-right {
+        content: "Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif;
+        font-size: 7pt;
+        color: #888;
+        vertical-align: top;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #1a1a1a; line-height: 1.4; }
+
+    /* ── Header ── */
+    .doc-header { display: table; width: 100%; padding-bottom: 7pt; margin-bottom: 12pt; border-bottom: 2px solid #1a3a6b; }
+    .doc-header .col-logo { display: table-cell; vertical-align: middle; width: 50mm; }
+    .doc-header .col-logo img { display: block; max-width: 42mm; max-height: 18mm; }
+    .doc-header .col-info { display: table-cell; vertical-align: middle; text-align: right; }
+    .doc-header .doc-titulo { font-size: 12pt; font-weight: bold; text-transform: uppercase; }
+    .doc-header .doc-sub { font-size: 8pt; color: #666; margin-top: 2pt; }
+
+    .gen-date { font-size: 7.5pt; color: #888; text-align: right; margin-bottom: 10pt; }
+
+    /* ── Resumen ejecutivo ── */
+    .resumen-grid { display: table; width: 100%; margin-bottom: 16pt; }
+    .resumen-cel { display: table-cell; text-align: center; padding: 8pt 4pt; border: 1pt solid #cce0f5; background: #f0f5fb; }
+    .resumen-cel .num { font-size: 18pt; font-weight: bold; color: #1a3a6b; }
+    .resumen-cel .lbl { font-size: 7pt; text-transform: uppercase; color: #666; letter-spacing: 0.3pt; }
+
+    /* ── Área section ── */
+    .area-titulo {
+      font-size: 9pt; font-weight: bold; text-transform: uppercase;
+      letter-spacing: 0.4pt; color: #fff; background: #1a3a6b;
+      padding: 4pt 8pt; margin-top: 14pt; margin-bottom: 0;
+    }
+
+    /* ── Tabla principal ── */
+    table { width: 100%; border-collapse: collapse; margin-bottom: 12pt; }
+    th {
+      background: #f0f5fb; font-size: 7pt; font-weight: bold;
+      text-transform: uppercase; letter-spacing: 0.3pt; color: #555;
+      padding: 4pt 5pt; border-bottom: 1pt solid #cce0f5; text-align: left;
+    }
+    td { padding: 4pt 5pt; border-bottom: 1pt solid #eef2f7; font-size: 8pt; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+
+    /* ── Barra de cumplimiento ── */
+    .bar-wrap { width: 60pt; height: 7pt; background: #e9ecef; border-radius: 3pt; display: inline-block; vertical-align: middle; }
+    .bar-fill  { height: 7pt; border-radius: 3pt; display: block; }
+    .bar-verde   { background: #28a745; }
+    .bar-amarillo { background: #ffc107; }
+    .bar-rojo    { background: #dc3545; }
+
+    .pct-label { font-size: 7.5pt; font-weight: bold; margin-left: 3pt; vertical-align: middle; }
+
+    /* ── Badges ── */
+    .badge { display: inline-block; padding: 1pt 4pt; border-radius: 3pt; font-size: 7pt; font-weight: bold; }
+    .badge-ok       { background: #d4edda; color: #155724; }
+    .badge-warn     { background: #fff3cd; color: #856404; }
+    .badge-danger   { background: #f8d7da; color: #721c24; }
+    .badge-tipo     { background: #e2e8f0; color: #444; }
+
+    /* ── Fila de registro de log ── */
+    .log-subtabla { width: 100%; border-collapse: collapse; }
+    .log-subtabla td { padding: 2pt 4pt; font-size: 7.5pt; border: none; border-bottom: 1pt solid #f0f0f0; }
+    .log-subtabla tr:last-child td { border-bottom: none; }
+    .log-header td { background: #f8f9fa; font-weight: bold; font-size: 7pt; }
+
+    /* ── Alertas caducidades ── */
+    .cad-alerta { margin-top: 3pt; font-size: 7.5pt; }
+
+    /* ── Calendario de cumplimiento (checklist) ── */
+    .cal-wrap { margin-top: 4pt; }
+    .cal-dia  { display: inline-block; width: 9pt; height: 9pt; margin: 1pt; border-radius: 1pt; font-size: 5.5pt; text-align: center; line-height: 9pt; }
+    .cal-ok     { background: #28a745; color: #fff; }
+    .cal-falta  { background: #dc3545; color: #fff; }
+    .cal-vacio  { background: #e9ecef; color: #aaa; }
+
+    .page-break { page-break-before: always; }
+    .avoid-break { page-break-inside: avoid; }
+  </style>
+</head>
+<body>
+
+<!-- ── Encabezado ── -->
+<div class="doc-header">
+  <div class="col-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"></div>
+  <div class="col-info">
+    <div class="doc-titulo">Reporte Mensual de Bitácoras</div>
+    <div class="doc-sub">{{ mes_nombre }} {{ anio }} · {{ primer_dia.strftime('%d/%m/%Y') }} – {{ ultimo_dia.strftime('%d/%m/%Y') }}</div>
+  </div>
+</div>
+
+<p class="gen-date">Generado el {{ now.strftime('%d/%m/%Y %H:%M') }}</p>
+
+<!-- ── Resumen ejecutivo ── -->
+{% set total_bits   = namespace(v=0) %}
+{% set total_regs   = namespace(v=0) %}
+{% set bits_ok      = namespace(v=0) %}
+{% set bits_alerta  = namespace(v=0) %}
+{% for area, lista in areas.items() %}
+  {% for d in lista %}
+    {% set total_bits.v  = total_bits.v + 1 %}
+    {% set total_regs.v  = total_regs.v + d.total %}
+    {% if d.cumplimiento >= 80 %}{% set bits_ok.v = bits_ok.v + 1 %}{% endif %}
+    {% if d.cumplimiento < 60 %}{% set bits_alerta.v = bits_alerta.v + 1 %}{% endif %}
+  {% endfor %}
+{% endfor %}
+
+<div class="resumen-grid">
+  <div class="resumen-cel" style="width:25%">
+    <div class="num">{{ total_bits.v }}</div>
+    <div class="lbl">Bitácoras activas</div>
+  </div>
+  <div class="resumen-cel" style="width:25%">
+    <div class="num">{{ total_regs.v }}</div>
+    <div class="lbl">Registros en el mes</div>
+  </div>
+  <div class="resumen-cel" style="width:25%">
+    <div class="num" style="color:#28a745;">{{ bits_ok.v }}</div>
+    <div class="lbl">Cumplimiento ≥ 80 %</div>
+  </div>
+  <div class="resumen-cel" style="width:25%">
+    <div class="num" style="color:#dc3545;">{{ bits_alerta.v }}</div>
+    <div class="lbl">Cumplimiento < 60 %</div>
+  </div>
+</div>
+
+<!-- ── Por área ── -->
+{% for area, lista in areas.items() %}
+<div class="avoid-break">
+  <div class="area-titulo">{{ area.replace('_',' ').title() }} — {{ lista | length }} bitácora(s)</div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:28%">Bitácora</th>
+        <th style="width:8%">Tipo</th>
+        <th style="width:8%; text-align:center">Registros</th>
+        <th style="width:8%; text-align:center">Esperados</th>
+        <th style="width:22%">Cumplimiento</th>
+        <th style="width:10%; text-align:center">Firmados</th>
+        <th style="width:16%">Detalle</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in lista %}
+      {% set pct = d.cumplimiento %}
+      {% set bar_class = 'bar-verde' if pct >= 80 else ('bar-amarillo' if pct >= 60 else 'bar-rojo') %}
+      <tr>
+        <td>
+          <strong>{{ d.bitacora.nombre }}</strong>
+          <br><span style="font-size:7pt; color:#888;">{{ d.bitacora.clave }}</span>
+        </td>
+        <td><span class="badge badge-tipo">{{ d.bitacora.tipo }}</span></td>
+        <td style="text-align:center">{{ d.total }}</td>
+        <td style="text-align:center; color:#888;">{{ d.dias_esperados }}</td>
+        <td>
+          <div class="bar-wrap"><span class="bar-fill {{ bar_class }}" style="width:{{ pct }}%;"></span></div>
+          <span class="pct-label" style="color:{{ '#28a745' if pct>=80 else ('#856404' if pct>=60 else '#dc3545') }}">{{ pct }}%</span>
+        </td>
+        <td style="text-align:center">
+          {% if d.total > 0 %}
+            {% set fir_pct = (d.firmados / d.total * 100) | int %}
+            <span class="badge {{ 'badge-ok' if fir_pct==100 else ('badge-warn' if fir_pct>=80 else 'badge-danger') }}">
+              {{ d.firmados }}/{{ d.total }}
+            </span>
+          {% else %}
+            <span style="color:#aaa">—</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if d.bitacora.tipo == 'checklist' and d.items_ok_pct is not none %}
+            <span class="badge {{ 'badge-ok' if d.items_ok_pct>=90 else ('badge-warn' if d.items_ok_pct>=70 else 'badge-danger') }}">
+              {{ d.items_ok_pct }}% ítems OK
+            </span>
+          {% elif d.bitacora.tipo == 'caducidades' and d.alertas_cad %}
+            {% if d.alertas_cad.fiusha > 0 %}
+              <span class="badge badge-danger">{{ d.alertas_cad.fiusha }} vencido(s)</span>
+            {% endif %}
+            {% if d.alertas_cad.amarillo > 0 %}
+              <span class="badge badge-warn">{{ d.alertas_cad.amarillo }} próx. a vencer</span>
+            {% endif %}
+            {% if d.alertas_cad.fiusha == 0 and d.alertas_cad.amarillo == 0 %}
+              <span class="badge badge-ok">Sin alertas</span>
+            {% endif %}
+          {% elif d.bitacora.tipo == 'log' and d.total > 0 %}
+            <span style="font-size:7.5pt; color:#555;">{{ d.total }} eventos</span>
+          {% else %}
+            <span style="color:#aaa">—</span>
+          {% endif %}
+        </td>
+      </tr>
+
+      {# Mini-calendario para checklist y log con frecuencia diaria #}
+      {% if d.bitacora.tipo in ('checklist','log') and d.bitacora.frecuencia == 'diaria' and d.dias_esperados > 0 %}
+      <tr>
+        <td colspan="7" style="padding-top:2pt; padding-bottom:6pt; background:#fafbfc;">
+          <div class="cal-wrap">
+            {% set fechas_reg = d.registros | map(attribute='fecha') | list %}
+            {% set dia_iter = namespace(d=primer_dia) %}
+            {% for _ in range(d.dias_esperados) %}
+              {% set cls = 'cal-ok' if dia_iter.d in fechas_reg else 'cal-falta' %}
+              <span class="cal-dia {{ cls }}" title="{{ dia_iter.d.strftime('%d/%m') }}">{{ dia_iter.d.day }}</span>
+              {% set dia_iter.d = dia_iter.d + timedelta(1) %}
+            {% endfor %}
+            <span style="font-size:6.5pt; color:#888; margin-left:4pt;">
+              <span style="background:#28a745;color:#fff;padding:1pt 3pt;border-radius:2pt;">registrado</span>
+              <span style="background:#dc3545;color:#fff;padding:1pt 3pt;border-radius:2pt;margin-left:2pt;">faltante</span>
+            </span>
+          </div>
+        </td>
+      </tr>
+      {% endif %}
+
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+<!-- ── Detalle de logs ── -->
+{% for area, lista in areas.items() %}
+  {% for d in lista %}
+    {% if d.bitacora.tipo == 'log' and d.registros %}
+    <div class="avoid-break page-break">
+      <div class="area-titulo" style="background:#4a6fa5;">
+        {{ d.bitacora.nombre }} — Detalle de registros {{ mes_nombre }} {{ anio }}
+      </div>
+      {% set columnas = d.bitacora.columnas.all() %}
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Firmado por</th>
+            {% for col in columnas %}{% if col.tipo_campo != 'foto' %}<th>{{ col.label }}</th>{% endif %}{% endfor %}
+            <th>Observaciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for reg in d.registros %}
+          {% set entradas_map = {} %}
+          {% for e in reg.entradas %}{% if e.columna_id %}{% set _ = entradas_map.update({e.columna_id: e.valor}) %}{% endif %}{% endfor %}
+          <tr>
+            <td>{{ reg.fecha.strftime('%d/%m/%Y') }}</td>
+            <td style="font-size:7.5pt;">{{ reg.user.nombre_completo if reg.user else '—' }}</td>
+            {% for col in columnas %}
+              {% if col.tipo_campo != 'foto' %}
+              <td>{{ entradas_map.get(col.id, '—') }}</td>
+              {% endif %}
+            {% endfor %}
+            <td style="color:#666; font-size:7.5pt;">{{ reg.observaciones or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+
+</body>
+</html>

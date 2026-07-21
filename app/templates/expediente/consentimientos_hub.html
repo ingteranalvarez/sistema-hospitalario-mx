@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Consentimientos — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Expediente
+    </a>
+    <h3 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-file-earmark-check me-2" style="color: var(--brand-blue);"></i>
+      Consentimientos informados
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  <a href="{{ url_for('expediente.consentimientos_imprimir', expediente_id=expediente.id) }}"
+     class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-printer me-1"></i>Imprimir documentos
+  </a>
+</div>
+
+{# ══ FIRMAS DE CONSENTIMIENTOS ══════════════════════════════════════════ #}
+<div class="card mb-4 border-2 {% if firma_paciente %}border-success{% else %}border-warning{% endif %}">
+  <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2
+              {% if firma_paciente %}bg-success-subtle{% else %}bg-warning-subtle{% endif %}">
+    <div class="d-flex align-items-center gap-2">
+      {% if firma_paciente %}
+        <i class="bi bi-patch-check-fill text-success fs-5"></i>
+        <strong>Firmas de consentimientos — registradas</strong>
+        <span class="text-muted fw-normal small ms-1">{{ firma_paciente.signed_at|local_dt }}</span>
+      {% else %}
+        <i class="bi bi-pen fs-5 text-warning"></i>
+        <strong>Firmas de consentimientos — pendientes</strong>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('firma.firma_paciente', expediente_id=expediente.id) }}"
+         class="btn btn-sm {% if firma_paciente %}btn-outline-success{% else %}btn-warning{% endif %}">
+        <i class="bi bi-pen me-1"></i>
+        {% if firma_paciente %}Nueva sesión de firma{% else %}Registrar firmas{% endif %}
+      </a>
+      {% if firma_paciente and firma_paciente.token_acceso %}
+      <a href="{{ url_for('firma.consentimientos_publicos', token=firma_paciente.token_acceso) }}"
+         target="_blank" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-qr-code me-1"></i>Ver QR / Documentos
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if firma_paciente %}
+  <div class="card-body py-3">
+
+    {# Macro para mostrar un firmante #}
+    {%- macro firmante_card(titulo, nombre, imagen, subtexto='') %}
+    <div class="border rounded p-2 h-100" style="min-width:0;">
+      <p class="fw-semibold small mb-1 text-muted text-uppercase" style="font-size:0.7rem; letter-spacing:.05em;">
+        {{ titulo }}
+      </p>
+      {% if nombre or imagen %}
+        {% if nombre %}
+        <p class="fw-semibold mb-1 small">{{ nombre }}</p>
+        {% endif %}
+        {% if subtexto %}
+        <p class="text-muted mb-1" style="font-size:0.75rem;">{{ subtexto }}</p>
+        {% endif %}
+        {% if imagen %}
+        <img src="{{ imagen }}" alt="Firma"
+             style="max-height:64px; max-width:100%; border:1px solid #dee2e6; border-radius:4px; background:#fff; padding:3px; display:block;">
+        <span class="badge bg-success-subtle text-success border border-success-subtle mt-1" style="font-size:0.7rem;">
+          <i class="bi bi-pen me-1"></i>Con trazo
+        </span>
+        {% else %}
+        <span class="badge bg-secondary-subtle text-secondary border mt-1" style="font-size:0.7rem;">Sin trazo digital</span>
+        {% endif %}
+      {% else %}
+        <p class="text-muted small mb-0 fst-italic">No registrado</p>
+      {% endif %}
+    </div>
+    {%- endmacro %}
+
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        {{ firmante_card('1. Paciente',
+            firma_paciente.nombre_firmante,
+            firma_paciente.firma_imagen,
+            firma_paciente.parentesco if firma_paciente.parentesco != 'Paciente' else '') }}
+      </div>
+      <div class="col-6 col-md-3">
+        {{ firmante_card('2. Familiar / Tutor legal',
+            firma_paciente.familiar_nombre,
+            firma_paciente.familiar_firma) }}
+      </div>
+      <div class="col-6 col-md-3">
+        {{ firmante_card('3. Testigo 1',
+            firma_paciente.testigo1_nombre,
+            firma_paciente.testigo1_firma) }}
+      </div>
+      <div class="col-6 col-md-3">
+        {{ firmante_card('4. Testigo 2',
+            firma_paciente.testigo2_nombre,
+            firma_paciente.testigo2_firma) }}
+      </div>
+    </div>
+
+  </div>
+  {% endif %}
+
+  {# Upload de escaneado #}
+  <div class="card-footer bg-transparent">
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <span class="small text-muted">
+        <i class="bi bi-upload me-1"></i>
+        {% if firma_paciente and firma_paciente.escaneado_filename %}
+          Escaneado cargado: <strong>{{ firma_paciente.escaneado_original_filename }}</strong>
+        {% else %}
+          Sube el escaneado de la firma física (opcional)
+        {% endif %}
+      </span>
+      {% if firma_paciente %}
+      <form method="POST"
+            action="{{ url_for('firma.upload_escaneado', expediente_id=expediente.id) }}"
+            enctype="multipart/form-data" class="d-flex gap-2 align-items-center">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="file" name="escaneado" class="form-control form-control-sm"
+               accept=".pdf,.jpg,.jpeg,.png" style="max-width:220px;">
+        <button type="submit" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-cloud-upload me-1"></i>Subir
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ══ CONSENTIMIENTOS INDIVIDUALES ════════════════════════════════════════ #}
+<h6 class="text-muted fw-semibold mb-3">
+  <i class="bi bi-list-check me-1"></i>Documentos individuales (llenado y pre-impresión)
+</h6>
+
+<div class="row g-3">
+
+  {# ── Consentimiento de hospitalización ─────────────────────────────────── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-file-earmark-check me-2 text-success"></i>Consentimiento de hospitalización</span>
+        {% if cons_map.hospitalizacion %}
+        <span class="badge bg-success">Guardado</span>
+        {% else %}
+        <span class="badge bg-warning text-dark">Pendiente</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <p class="small text-muted">El paciente ACEPTA la hospitalización propuesta y los procedimientos indicados por el médico tratante.</p>
+        <a href="{{ url_for('expediente.consentimiento_form', expediente_id=expediente.id, tipo='hospitalizacion') }}"
+           class="btn btn-sm btn-brand">
+          <i class="bi bi-pencil me-1"></i>Llenar e imprimir
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── No consentimiento ──────────────────────────────────────────────────── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-file-earmark-x me-2 text-danger"></i>No consentimiento informado</span>
+        {% if cons_map.no_consentimiento %}
+        <span class="badge bg-success">Guardado</span>
+        {% else %}
+        <span class="badge bg-light text-muted border">Opcional</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <p class="small text-muted">El paciente se NIEGA a la hospitalización o procedimiento propuesto, bajo su propia responsabilidad.</p>
+        <a href="{{ url_for('expediente.consentimiento_form', expediente_id=expediente.id, tipo='no_consentimiento') }}"
+           class="btn btn-sm btn-outline-danger">
+          <i class="bi bi-pencil me-1"></i>Llenar e imprimir
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Consentimiento de anestesia ────────────────────────────────────────── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-file-earmark-check me-2 text-success"></i>Consentimiento de anestesia</span>
+        {% if cons_map.anestesia %}
+        <span class="badge bg-success">Guardado</span>
+        {% else %}
+        <span class="badge bg-warning text-dark">Pendiente</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <p class="small text-muted">El paciente acepta la aplicación de sedación y/o anestesia general, regional o local necesaria para el procedimiento.</p>
+        <a href="{{ url_for('expediente.consentimiento_form', expediente_id=expediente.id, tipo='anestesia') }}"
+           class="btn btn-sm btn-brand">
+          <i class="bi bi-pencil me-1"></i>Llenar e imprimir
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {# ── Consentimiento para procedimiento ─────────────────────────────────── #}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-file-earmark-check me-2 text-success"></i>Consentimiento para procedimiento</span>
+        {% if cons_map.procedimiento %}
+        <span class="badge bg-success">Guardado</span>
+        {% else %}
+        <span class="badge bg-warning text-dark">Pendiente</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <p class="small text-muted">Autorización específica para el procedimiento médico o quirúrgico a realizarse, con descripción del tipo de procedimiento.</p>
+        <a href="{{ url_for('expediente.consentimiento_form', expediente_id=expediente.id, tipo='procedimiento') }}"
+           class="btn btn-sm btn-brand">
+          <i class="bi bi-pencil me-1"></i>Llenar e imprimir
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}Documento{% endblock %} — {{ expediente.numero }}</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1.2cm 2.2cm 2cm 2.2cm;
+      @bottom-left {
+        content: "{{ hms_org_pdf_footer }}";
+        white-space: pre;
+        font-family: Arial, sans-serif;
+        font-size: 6.5pt;
+        color: #888;
+        vertical-align: top;
+      }
+      @bottom-right {
+        content: "{% block doc_name_footer %}Documento{% endblock %}  —  Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif;
+        font-size: 7pt;
+        color: #888;
+        vertical-align: top;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10pt;
+      color: #1a1a1a;
+      line-height: 1.55;
+    }
+
+    /* ── Header ── */
+    .doc-header {
+      display: table;
+      width: 100%;
+      padding-bottom: 8pt;
+      margin-bottom: 10pt;
+      border-bottom: 2px solid #1a3a6b;
+    }
+    .doc-header .col-logo {
+      display: table-cell;
+      vertical-align: middle;
+      width: 50mm;
+    }
+    .doc-header .col-logo img {
+      display: block;
+      max-width: 42mm;
+      max-height: 18mm;
+    }
+    .doc-header .col-logo .unidad {
+      font-size: 7.5pt;
+      color: #444;
+      margin-top: 3pt;
+    }
+    .doc-header .col-info {
+      display: table-cell;
+      vertical-align: middle;
+      text-align: right;
+    }
+    .doc-header .doc-tipo {
+      font-size: 12pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #1a1a1a;
+    }
+    .doc-header .exp-num {
+      font-size: 8pt;
+      color: #777;
+      font-family: "Courier New", Courier, monospace;
+      margin-top: 2pt;
+    }
+
+    /* ── Tabla de datos del paciente ── */
+    .patient-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10pt;
+      font-size: 8.5pt;
+      line-height: 1.3;
+    }
+    .patient-table td {
+      border: 1px solid #bbb;
+      padding: 3pt 6pt;
+      vertical-align: middle;
+    }
+    .patient-table td b {
+      color: #333;
+      font-size: 7.5pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-right: 2pt;
+    }
+    .patient-table .wide { width: 48%; }
+    .patient-table .mid  { width: 28%; }
+
+    /* ── Secciones de contenido ── */
+    .seccion {
+      margin-bottom: 10pt;
+      page-break-inside: avoid;
+    }
+    .seccion h4 {
+      font-size: 8.5pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.3pt;
+      color: #1a3a6b;
+      border-bottom: 1px solid #cce0f5;
+      padding-bottom: 2pt;
+      margin-bottom: 5pt;
+    }
+
+    /* ── Tabla de campos estructurados ── */
+    .field-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+      margin-bottom: 8pt;
+    }
+    .field-table td {
+      border: 1px solid #ccc;
+      padding: 3pt 6pt;
+      vertical-align: top;
+    }
+    .field-table .lbl {
+      width: 30%;
+      background: #f4f7fb;
+      font-weight: bold;
+      font-size: 8pt;
+      color: #333;
+      white-space: nowrap;
+    }
+    .field-table .val { width: 70%; }
+    .field-table .lbl-half { width: 18%; background: #f4f7fb; font-weight: bold; font-size: 8pt; color: #333; }
+    .field-table .val-half { width: 32%; }
+
+    /* ── Nota con renglones ── */
+    .nota-body {
+      white-space: pre-wrap;
+      font-size: 10pt;
+      line-height: 17pt;
+      text-align: justify;
+      border: 1px solid #bbb;
+      padding: 0 8pt;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0pt,
+        transparent 16.5pt,
+        #c8d8ec 16.5pt,
+        #c8d8ec 17pt
+      );
+    }
+
+    /* ── Firma ── */
+    .firma-block {
+      margin-top: 36pt;
+      page-break-inside: avoid;
+    }
+    .firma-row {
+      display: table;
+      width: 100%;
+    }
+    .firma-cell {
+      display: table-cell;
+      text-align: center;
+      padding-top: 28pt;
+    }
+    .firma-cell .firma-linea {
+      border-top: 1px solid #444;
+      padding-top: 4pt;
+    }
+    .firma-cell .firma-nombre {
+      font-size: 9pt;
+      font-weight: bold;
+    }
+    .firma-cell .firma-label {
+      font-size: 8pt;
+      color: #555;
+      margin-top: 1pt;
+    }
+
+    {% block extra_styles %}{% endblock %}
+  </style>
+</head>
+<body>
+
+  <!-- Encabezado -->
+  <div class="doc-header">
+    <div class="col-logo">
+      <img src="{{ logo_path }}" alt="{{ hms_org_name }}">
+      <div class="unidad">{{ hms_org_legal_name }}</div>
+    </div>
+    <div class="col-info">
+      <div class="doc-tipo">{% block doc_tipo %}{% endblock %}</div>
+      <div class="exp-num">{{ expediente.numero }}</div>
+    </div>
+  </div>
+
+  <!-- Tabla de datos del paciente -->
+  {% block patient_table %}
+  <table class="patient-table">
+    <tr>
+      <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+      <td class="mid"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Expediente:</b> {{ expediente.numero }}</td>
+    </tr>
+    <tr>
+      <td><b>Médico:</b> {{ doc_medico or '—' }}</td>
+      <td><b>Edad:</b> {{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td><b>Sexo:</b> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+    </tr>
+    <tr>
+      <td><b>Diagnóstico:</b> {{ internamiento.diagnostico_ingreso or '—' }}</td>
+      <td><b>Tipo de sangre:</b> {{ patient.tipo_sangre or '—' }}</td>
+      <td><b>Habitación:</b> {{ internamiento.habitacion or '—' }}</td>
+    </tr>
+  </table>
+  {% endblock %}
+
+  <!-- Contenido del documento -->
+  {% block content %}{% endblock %}
+
+  <!-- Firma -->
+  {% block firma %}
+  <div class="firma-block">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%;">
+        <div class="firma-linea">
+          <div class="firma-nombre">{{ doc_medico or '________________________________' }}</div>
+          <div class="firma-label">Nombre, firma y cédula profesional</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endblock %}
+
+</body>
+</html>

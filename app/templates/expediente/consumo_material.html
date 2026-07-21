@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Consumo de Material — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Expediente</a>
+    <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">
+      <i class="bi bi-box-seam me-2" style="color:var(--brand-blue);"></i>Consumo de material
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-printer me-1"></i>Imprimir en blanco
+  </button>
+</div>
+<div class="alert alert-info no-print py-2">
+  <i class="bi bi-info-circle me-1"></i>
+  Registro general de material consumido durante la estancia (quirófano + hospitalización).
+</div>
+
+<div class="print-area" style="font-family: Arial, sans-serif; font-size: 9pt;">
+
+  <div style="text-align:center; margin-bottom:6pt; padding-bottom:4pt; border-bottom:2px solid #000;">
+    <p style="font-weight:bold; font-size:13pt; margin:0; text-transform:uppercase;">{{ hms_org_name }}</p>
+    <p style="font-size:8pt; margin:0;">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <p style="font-weight:bold; font-size:11pt; text-transform:uppercase; margin:3pt 0 0;">Consumo de Material</p>
+    <p style="font-size:8pt; color:#555; margin:0;">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+
+  <table style="width:100%; border-collapse:collapse; margin-bottom:6pt; font-size:8.5pt;">
+    <tr>
+      <td style="border:1px solid #000; padding:3px 5px; width:40%;"><b>Paciente:</b> {{ patient.nombre_completo }}</td>
+      <td style="border:1px solid #000; padding:3px 5px; width:20%;"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '___________' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Diagnóstico:</b> {{ internamiento.diagnostico_ingreso or '' }}</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Médico:</b> {{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>F. Egreso:</b> {{ internamiento.fecha_egreso.strftime('%d/%m/%Y') if internamiento.fecha_egreso else '___________' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Procedimiento:</b> ________________________________</td>
+    </tr>
+  </table>
+
+  {# Renta de equipo #}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Renta de Equipo</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8.5pt;">
+    <tr>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:55%;">Equipo</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:10%; text-align:center;">Cant.</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0;">Observaciones</th>
+    </tr>
+    {% for item in ['Aspirador','Capnógrafo','Electrocauterio','Equipo Kidde','Hielera continua',
+                    'Máquina de anestesia','Microscopio','Neuroestimulador','Torre laparoscópica',
+                    'Ultrasonido','Otros: ________________________'] %}
+    <tr style="height:15pt;">
+      <td style="border:1px solid #000; padding:2px 5px;">{{ item }}</td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Medicamentos #}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Medicamentos</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8.5pt;">
+    <tr>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:45%;">Medicamento</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:12%;">Presentación</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:8%; text-align:center;">Cant.</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0;">Observaciones</th>
+    </tr>
+    {% for item in ['Adrenalina','Atropina','Bupivacaína','Dexametasona','Dipirona',
+                    'Fentanilo','Ketorolaco','Lidocaína','Metoclopramida','Midazolam',
+                    'Morfina','Ondansetrón','Propofol','Tramadol','Otro: _______________',
+                    'Otro: _______________','Otro: _______________'] %}
+    <tr style="height:15pt;">
+      <td style="border:1px solid #000; padding:2px 5px;">{{ item }}</td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Material #}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Material y Suministros</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8.5pt;">
+    <tr>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:45%;">Artículo</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:12%;">Unidad</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0; width:8%; text-align:center;">Cant.</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#f0f0f0;">Observaciones</th>
+    </tr>
+    {% for item in ['Catéter IV (14-16-18-20-22 G)','Compresas estériles','Equipo de venoclisis',
+                    'Gasa grande','Gasa mediana','Guantes estériles (par)',
+                    'Jeringa 3 ml','Jeringa 5 ml','Jeringa 10 ml','Jeringa 20 ml',
+                    'Sonda Foley','Sonda nasogástrica','Sutura: ___________________',
+                    'Sutura: ___________________','Otro: _______________',
+                    'Otro: _______________'] %}
+    <tr style="height:15pt;">
+      <td style="border:1px solid #000; padding:2px 5px;">{{ item }}</td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+      <td style="border:1px solid #000; padding:2px;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Implantes / prótesis #}
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8.5pt;">
+    <tr>
+      <th colspan="4" style="border:1px solid #000; padding:3px 6px; background:#f0f0f0; text-transform:uppercase;">Implantes / Prótesis</th>
+    </tr>
+    <tr>
+      <th style="border:1px solid #000; padding:2px 5px; background:#fafafa;">Descripción</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#fafafa; width:15%;">Marca / Lote</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#fafafa; width:8%; text-align:center;">Cant.</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#fafafa;">Observaciones</th>
+    </tr>
+    {% for _ in range(4) %}
+    <tr style="height:16pt;">
+      {% for _ in range(4) %}<td style="border:1px solid #000;"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Firma #}
+  <table style="width:100%; border-collapse:collapse;">
+    <tr>
+      <td style="border:1px solid #000; padding:4px 6px; width:50%;">
+        <b>Elaboró:</b> _________________________________________<br>
+        <b>Cargo:</b> __________________________ <b>Firma:</b> __________________
+      </td>
+      <td style="border:1px solid #000; padding:4px 6px;">
+        <b>Revisó / Jefatura:</b> ____________________________<br>
+        <b>Firma:</b> __________________________________________________
+      </td>
+    </tr>
+  </table>
+
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { padding: 0; margin: 0; }
+  @page { margin: 1cm; size: letter; }
+}
+</style>
+{% endblock %}

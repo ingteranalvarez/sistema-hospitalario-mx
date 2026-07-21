@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}INE — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+
+{%- macro slot_ine(tipo, lado, rec, puede_editar, expediente) %}
+{% set label = 'Frente' if lado == 'frente' else 'Reverso' %}
+<div class="card h-100">
+  <div class="card-header d-flex justify-content-between align-items-center py-2">
+    <span class="small fw-semibold">
+      <i class="bi bi-credit-card{% if lado == 'reverso' %}-2-back{% else %}-2-front{% endif %} me-1"></i>
+      {{ label }}
+    </span>
+    {% if rec %}
+    <span class="badge bg-success">Subido</span>
+    {% else %}
+    <span class="badge bg-light text-muted border">Vacío</span>
+    {% endif %}
+  </div>
+  <div class="card-body p-2">
+    {% if rec %}
+      {% set ext = rec.filename.rsplit('.', 1)[-1].lower() %}
+      {% if ext in ('jpg', 'jpeg', 'png', 'webp') %}
+      <a href="{{ url_for('expediente.ine_ver', expediente_id=expediente.id, ine_id=rec.id) }}"
+         target="_blank">
+        <img src="{{ url_for('expediente.ine_ver', expediente_id=expediente.id, ine_id=rec.id) }}"
+             class="img-thumbnail w-100 mb-2" style="max-height:140px; object-fit:contain;"
+             alt="INE {{ label }}">
+      </a>
+      {% else %}
+      <a href="{{ url_for('expediente.ine_ver', expediente_id=expediente.id, ine_id=rec.id) }}"
+         target="_blank" class="btn btn-outline-secondary btn-sm d-block mb-2">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Ver PDF
+      </a>
+      {% endif %}
+      <p class="small text-muted mb-2" style="font-size:0.72rem;">
+        {{ rec.original_filename or rec.filename }}<br>
+        {{ rec.created_at | local_dt }}
+      </p>
+      {% if puede_editar %}
+      <form method="POST"
+            action="{{ url_for('expediente.ine_eliminar', expediente_id=expediente.id, ine_id=rec.id) }}"
+            onsubmit="return confirm('¿Eliminar {{ label }}?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+          <i class="bi bi-trash me-1"></i>Eliminar
+        </button>
+      </form>
+      {% endif %}
+    {% else %}
+      <p class="text-muted small mb-2 fst-italic" style="font-size:0.8rem;">Sin imagen</p>
+    {% endif %}
+
+    {% if puede_editar %}
+    <hr class="my-2">
+    <form method="POST"
+          action="{{ url_for('expediente.ine_subir', expediente_id=expediente.id) }}"
+          enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="tipo" value="{{ tipo }}">
+      <input type="hidden" name="lado" value="{{ lado }}">
+      <input type="file" name="archivo" class="form-control form-control-sm mb-1"
+             accept="image/*,.pdf" capture="environment">
+      <button type="submit" class="btn btn-sm btn-brand w-100">
+        <i class="bi bi-upload me-1"></i>{{ 'Reemplazar' if rec else 'Subir' }}
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Expediente
+    </a>
+    <h3 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-credit-card-2-front me-2" style="color: var(--brand-blue);"></i>
+      INE / Identificación oficial
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  <a href="{{ url_for('expediente.admision_ine_pdf', expediente_id=expediente.id) }}"
+     target="_blank" class="btn btn-brand btn-sm">
+    <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+  </a>
+</div>
+
+{# ── INE del paciente ─────────────────────────────────────────────────── #}
+<div class="mb-4">
+  <h6 class="fw-semibold text-muted text-uppercase small mb-2">
+    <i class="bi bi-person me-1"></i>INE del paciente
+  </h6>
+  <div class="row g-3">
+    <div class="col-6 col-md-3">
+      {{ slot_ine('paciente', 'frente', ine_map.get('paciente', {}).get('frente'), puede_editar, expediente) }}
+    </div>
+    <div class="col-6 col-md-3">
+      {{ slot_ine('paciente', 'reverso', ine_map.get('paciente', {}).get('reverso'), puede_editar, expediente) }}
+    </div>
+  </div>
+</div>
+
+{# ── INE del familiar / tutor ─────────────────────────────────────────── #}
+<div class="mb-4">
+  <h6 class="fw-semibold text-muted text-uppercase small mb-2">
+    <i class="bi bi-people me-1"></i>INE del familiar / tutor legal
+    {% if patient.contacto_emergencia_nombre %}
+    <span class="text-normal text-muted fw-normal text-lowercase ms-1">— {{ patient.contacto_emergencia_nombre }}</span>
+    {% endif %}
+  </h6>
+  <div class="row g-3">
+    <div class="col-6 col-md-3">
+      {{ slot_ine('familiar', 'frente', ine_map.get('familiar', {}).get('frente'), puede_editar, expediente) }}
+    </div>
+    <div class="col-6 col-md-3">
+      {{ slot_ine('familiar', 'reverso', ine_map.get('familiar', {}).get('reverso'), puede_editar, expediente) }}
+    </div>
+  </div>
+</div>
+
+<div class="mt-2">
+  <small class="text-muted">
+    <i class="bi bi-info-circle me-1"></i>
+    JPG, PNG, HEIC (iPhone) o PDF · Máx. 10 MB · Las imágenes se convierten a JPEG automáticamente.
+  </small>
+</div>
+
+{% endblock %}

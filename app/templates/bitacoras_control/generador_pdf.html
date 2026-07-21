@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: Arial, sans-serif; font-size: 9.5pt; margin: 0; color: #222; }
+  @page { size: letter; margin: 15mm 12mm 18mm 12mm; }
+  .header-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  .header-table td { vertical-align: middle; }
+  h1 { font-size: 12pt; margin: 0 0 2px 0; text-align: center; }
+  .subtitle { text-align: center; font-size: 9pt; color: #555; }
+  .meta-row { display: flex; gap: 20px; margin-bottom: 10px; font-size: 9pt; }
+  .meta-item { flex: 1; }
+  .meta-label { color: #777; font-size: 8.5pt; }
+  .warning-box {
+    border: 1.5px solid #d97706; background: #fffbeb;
+    border-radius: 4px; padding: 5px 10px; margin-bottom: 10px;
+    font-size: 9pt; font-weight: bold; color: #92400e;
+    display: flex; align-items: center; gap: 6px;
+  }
+  table.checklist { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  table.checklist th {
+    background: #f3f4f6; border: 1px solid #ccc;
+    padding: 4px 6px; font-size: 8.5pt; text-align: left;
+  }
+  table.checklist td { border: 1px solid #ccc; padding: 4px 6px; font-size: 8.5pt; vertical-align: middle; }
+  .check-ok { color: #16a34a; font-size: 11pt; font-weight: bold; }
+  .check-no { color: #dc2626; font-size: 11pt; font-weight: bold; }
+  .row-ok { background: #f0fdf4; }
+  .obs-box { border: 1px solid #ccc; border-radius: 3px; padding: 6px 8px; min-height: 30px;
+             font-size: 9pt; white-space: pre-wrap; background: #fafafa; margin-bottom: 10px; }
+  .signatures { display: flex; gap: 14px; margin-top: 16px; }
+  .sig-box { flex: 1; border: 1px solid #bbb; border-radius: 4px; padding: 8px;
+             min-height: 54px; text-align: center; font-size: 8.5pt; }
+  .sig-approved { color: #15803d; font-size: 9pt; font-weight: bold; }
+  .sig-name { font-weight: bold; font-size: 9pt; margin-top: 4px; }
+  .sig-role { color: #666; font-size: 8pt; }
+  .sig-img { max-height: 30pt; max-width: 110pt; display: block; margin: 0 auto 3px auto; }
+  .sig-pending { color: #666; font-size: 8pt; margin-top: 4px; }
+  .divider { border-top: 1px solid #999; margin: 18px 0 4px; }
+  .doc-meta { font-size: 7.5pt; color: #888; text-align: right; }
+</style>
+</head>
+<body>
+
+<table class="header-table">
+  <tr>
+    <td style="width:150px;">
+      <div style="font-size:11pt; font-weight:bold; color:#1e3a5f;">{{ hms_org_name|upper }}</div>
+      <div style="font-size:9pt; color:#1e3a5f;">HOSPITAL</div>
+    </td>
+    <td>
+      <div style="font-size:8pt; text-align:center; color:#555; border-bottom:1px solid #ccc; padding-bottom:2px; margin-bottom:3px;">MANTENIMIENTO</div>
+      <h1>CHECKLIST GENERADOR ELÉCTRICO</h1>
+    </td>
+    <td style="width:130px; text-align:right; font-size:7.5pt; color:#555;">
+      Clave: MNT-PR-002-05<br>
+      Versión: 01<br>
+      Vigente: 20/09/2024<br>
+      Revisión: 20/09/2026<br>
+      Pág. 1 de 1
+    </td>
+  </tr>
+</table>
+
+<div style="text-align:center; font-size:11pt; font-weight:bold; margin-bottom:10px;">
+  Anexo (04) — CHECKLIST GENERADOR ELECTRICO
+</div>
+
+<div class="meta-row">
+  <div class="meta-item">
+    <div class="meta-label">Fecha:</div>
+    <div><strong>{{ reg.fecha.strftime('%d/%m/%Y') }}</strong></div>
+  </div>
+  <div class="meta-item" style="flex:3;">
+    <div class="meta-label">Nombre completo de quien realiza el checklist:</div>
+    <div><strong>{{ reg.realizado_por.nombre_completo if reg.realizado_por else '___________________________________' }}</strong></div>
+  </div>
+</div>
+
+<div class="warning-box">
+  ⚠ &nbsp;Activar modo manual en el panel de control del equipo antes de comenzar.
+</div>
+
+<table class="checklist">
+  <thead>
+    <tr>
+      <th style="width:54%;">Descripción</th>
+      <th style="width:8%; text-align:center;">Check</th>
+      <th>Comentarios</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for it in reg.items %}
+    <tr class="{{ 'row-ok' if it.ok else '' }}">
+      <td>{{ it.desc }}</td>
+      <td style="text-align:center;">
+        {% if it.ok %}<span class="check-ok">✓</span>
+        {% else %}<span class="check-no">✗</span>{% endif %}
+      </td>
+      <td>{{ it.comentario or '' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if reg.observaciones %}
+<div style="font-size:9pt; font-weight:bold; margin-bottom:4px;">Observaciones generales:</div>
+<div class="obs-box">{{ reg.observaciones }}</div>
+{% endif %}
+
+<div class="signatures">
+  <div class="sig-box">
+    {% if reg.realizado_por %}
+    {% if reg.realizado_por.firma_imagen %}<img class="sig-img" src="{{ firma_src(reg.realizado_por.firma_imagen) }}">{% endif %}
+    <div style="margin-top:6px;">
+      <div style="margin-top:22px;" class="divider"></div>
+      <div class="sig-name">{{ reg.realizado_por.nombre_completo }}</div>
+    </div>
+    {% if not reg.realizado_por.firma_imagen %}<div class="sig-pending">Firma no registrada</div>{% endif %}
+    {% else %}
+    <div style="margin-top:38px;" class="divider"></div>
+    <div class="sig-name">_______________________</div>
+    {% endif %}
+    <div class="sig-role">Firma de quien realiza el checklist.</div>
+  </div>
+
+  <div class="sig-box">
+    {% if reg.aprobado_rs and reg.aprobador_rs %}
+    {% if reg.aprobador_rs.firma_imagen %}<img class="sig-img" src="{{ firma_src(reg.aprobador_rs.firma_imagen) }}">{% endif %}
+    <div class="sig-approved">✓ APROBADO</div>
+    <div style="margin-top:10px;" class="divider"></div>
+    <div class="sig-name">{{ reg.aprobador_rs.nombre_completo }}</div>
+    {% if not reg.aprobador_rs.firma_imagen %}<div class="sig-pending">Firma no registrada</div>{% endif %}
+    {% else %}
+    <div style="margin-top:38px;" class="divider"></div>
+    <div class="sig-pending">Pendiente de aprobación</div>
+    {% endif %}
+    <div class="sig-role">Firma Responsable Sanitario.</div>
+  </div>
+
+  <div class="sig-box">
+    {% if reg.aprobado_jefe and reg.aprobador_jefe %}
+    {% if reg.aprobador_jefe.firma_imagen %}<img class="sig-img" src="{{ firma_src(reg.aprobador_jefe.firma_imagen) }}">{% endif %}
+    <div class="sig-approved">✓ APROBADO</div>
+    <div style="margin-top:10px;" class="divider"></div>
+    <div class="sig-name">{{ reg.aprobador_jefe.nombre_completo }}</div>
+    {% if not reg.aprobador_jefe.firma_imagen %}<div class="sig-pending">Firma no registrada</div>{% endif %}
+    {% else %}
+    <div style="margin-top:38px;" class="divider"></div>
+    <div class="sig-pending">Pendiente de aprobación</div>
+    {% endif %}
+    <div class="sig-role">Firma de jefe de mantenimiento.</div>
+  </div>
+</div>
+
+<div class="doc-meta" style="margin-top:10px;">
+  Generado: {{ reg.created_at | local_dt('%d/%m/%Y %H:%M') if reg.created_at else '' }}
+  · Sistema {{ hms_org_name }}
+</div>
+
+</body>
+</html>

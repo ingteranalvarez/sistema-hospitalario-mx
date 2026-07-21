@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Planes de Mantenimiento{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-calendar-check me-2"></i>Planes de mantenimiento</h4>
+    {% if programa_label %}
+    <span class="text-muted small">
+      Programa: <strong>{{ programa_label }}</strong>
+      <a href="{{ url_for('mantenimiento.planes') }}" class="ms-2 text-secondary">✕ Quitar filtro</a>
+    </span>
+    {% elif area_sel %}
+    <span class="text-muted small">
+      Filtrando por área: <strong>{{ area_sel.nombre }}</strong>
+      <a href="{{ url_for('mantenimiento.planes') }}" class="ms-2 text-secondary">✕ Quitar filtro</a>
+    </span>
+    {% endif %}
+  </div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    {# Filtro por programa #}
+    <select onchange="if(this.value) window.location='{{ url_for('mantenimiento.planes') }}?programa='+this.value; else window.location='{{ url_for('mantenimiento.planes') }}'"
+            class="form-select form-select-sm" style="width:auto;">
+      <option value="">— Todos los programas —</option>
+      {% for val, label in programas %}
+      <option value="{{ val }}" {{ 'selected' if programa_filter == val }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {# Filtro por área (solo cuando no hay filtro de programa) #}
+    {% if not programa_filter %}
+    <select onchange="if(this.value) window.location='{{ url_for('mantenimiento.planes') }}?area='+this.value"
+            class="form-select form-select-sm" style="width:auto;">
+      <option value="">— Filtrar por área —</option>
+      {% for a in areas %}
+      <option value="{{ a.id }}" {{ 'selected' if area_sel and area_sel.id == a.id }}>{{ a.nombre }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <a href="{{ url_for('mantenimiento.plan_nuevo') }}" class="btn btn-success btn-sm">
+      <i class="bi bi-plus-circle"></i> Nuevo plan
+    </a>
+    <a href="{{ url_for('mantenimiento.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Dashboard
+    </a>
+  </div>
+</div>
+
+{% if planes %}
+<div class="accordion" id="accordionPlanes">
+  {% for area_id, grupo in planes | groupby('area_id') %}
+  {% set grupo = grupo | list %}
+  {% set primer_plan = grupo[0] %}
+  {% set area_nombre = primer_plan.area.nombre if primer_plan.area else 'Sin área' %}
+  {% set collapse_id = 'area' ~ (area_id or 0) %}
+
+  <div class="accordion-item mb-2 border rounded">
+    <h2 class="accordion-header">
+      <button class="accordion-button fw-semibold" type="button"
+              data-bs-toggle="collapse" data-bs-target="#{{ collapse_id }}"
+              aria-expanded="true" aria-controls="{{ collapse_id }}">
+        <i class="bi bi-building me-2"></i>{{ area_nombre }}
+        <span class="badge bg-secondary ms-2">{{ grupo | length }}</span>
+      </button>
+    </h2>
+    <div id="{{ collapse_id }}" class="accordion-collapse collapse show">
+      <div class="accordion-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Plan</th><th>Programa</th><th>Periodicidad</th><th>Último registro</th>
+              <th>Próximo</th><th>Estado</th><th>Aprobación</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set prog_map = dict(programas) %}
+            {% for plan in grupo %}
+            <tr>
+              <td>
+                <span class="fw-semibold">{{ plan.nombre }}</span>
+                {% if not plan.activo %}<span class="badge bg-secondary ms-1">Inactivo</span>{% endif %}
+                {% if plan.tipo == 'bitacora' %}
+                <span class="badge bg-info text-dark ms-1" style="font-size:0.65rem;">bitácora</span>
+                {% endif %}
+                {% if plan.descripcion %}<br><small class="text-muted">{{ plan.descripcion }}</small>{% endif %}
+              </td>
+              <td class="text-muted small">{{ prog_map.get(plan.programa or 'general', plan.programa or '—') }}</td>
+              <td>{{ dict(periodicidades).get(plan.periodicidad, plan.periodicidad or '—') }}</td>
+              <td>{{ plan.ultimo_registro.fecha.strftime('%d/%m/%Y') if plan.ultimo_registro else '—' }}</td>
+              <td>{{ plan.next_due.strftime('%d/%m/%Y') if plan.next_due else '—' }}</td>
+              <td>
+                {% set alerta = plan.estado_alerta %}
+                {% if alerta == 'vencido' %}
+                  <span class="badge bg-danger"><i class="bi bi-exclamation-triangle"></i> Vencido</span>
+                {% elif alerta == 'proximo' %}
+                  <span class="badge bg-warning text-dark"><i class="bi bi-clock"></i> Próximo</span>
+                {% elif alerta == 'al_corriente' %}
+                  <span class="badge bg-success"><i class="bi bi-check-circle"></i> Al corriente</span>
+                {% else %}
+                  <span class="badge bg-light text-dark">Sin periodicidad</span>
+                {% endif %}
+              </td>
+              <td>{{ 'Sí' if plan.requiere_aprobacion else '—' }}</td>
+              <td>
+                <div class="d-flex gap-1">
+                  {% if plan.bitacora_tipo == 'cloracion' %}
+                  <a href="{{ url_for('ctrl_bitacoras.cloracion_nuevo') }}"
+                     class="btn btn-success btn-sm py-0 px-1" title="Registrar cloración">
+                    <i class="bi bi-droplet-fill"></i>
+                  </a>
+                  {% elif plan.bitacora_tipo == 'generica' %}
+                  <a href="{{ url_for('ctrl_bitacoras.generica_nuevo', plan=plan.id) }}"
+                     class="btn btn-success btn-sm py-0 px-1" title="Registrar bitácora">
+                    <i class="bi bi-journal-text"></i>
+                  </a>
+                  {% elif plan.bitacora_tipo == 'temperatura' %}
+                  <a href="{{ url_for('ctrl_bitacoras.temperatura_nuevo') }}"
+                     class="btn btn-success btn-sm py-0 px-1" title="Registrar temperatura">
+                    <i class="bi bi-thermometer-half"></i>
+                  </a>
+                  {% elif plan.bitacora_tipo == 'plagas' %}
+                  <a href="{{ url_for('ctrl_bitacoras.plagas_nuevo') }}"
+                     class="btn btn-success btn-sm py-0 px-1" title="Registrar plagas">
+                    <i class="bi bi-bug"></i>
+                  </a>
+                  {% elif plan.bitacora_tipo == 'calibracion' %}
+                  <a href="{{ url_for('ctrl_bitacoras.calibracion_nuevo') }}"
+                     class="btn btn-success btn-sm py-0 px-1" title="Registrar calibración">
+                    <i class="bi bi-sliders"></i>
+                  </a>
+                  {% else %}
+                  <a href="{{ url_for('mantenimiento.registro_nuevo', plan=plan.id) }}"
+                     class="btn btn-success btn-sm py-0 px-1" title="Registrar">
+                    <i class="bi bi-plus-circle"></i>
+                  </a>
+                  {% endif %}
+                  <a href="{{ url_for('mantenimiento.plan_editar', plan_id=plan.id) }}"
+                     class="btn btn-outline-secondary btn-sm py-0 px-1" title="Editar">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-info">
+  {% if programa_label %}
+  No hay planes en el programa <strong>{{ programa_label }}</strong>.
+  <a href="{{ url_for('mantenimiento.plan_nuevo') }}">Crear el primero</a>.
+  {% else %}
+  Sin planes registrados. <a href="{{ url_for('mantenimiento.plan_nuevo') }}">Crear el primero</a>.
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

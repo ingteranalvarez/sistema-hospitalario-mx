@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Expediente — {{ expediente.numero }}</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1.2cm 2cm 2cm 2cm;
+      @bottom-left {
+        content: "{{ hms_org_name }}  —  {{ hms_org_legal_name }}";
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+      @bottom-right {
+        content: "Expediente {{ expediente.numero }}  —  Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 6pt; color: #888; vertical-align: top;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #1a1a1a; line-height: 1.5; }
+
+    .page      { page-break-after: always; }
+    .last-page { page-break-after: auto; }
+
+    /* ── Encabezado ── */
+    .hdr { display: table; width: 100%; border-bottom: 2px solid #1a3a6b;
+           padding-bottom: 6pt; margin-bottom: 7pt; }
+    .hdr-logo { display: table-cell; vertical-align: middle; width: 50mm; }
+    .hdr-logo img { max-width: 42mm; max-height: 18mm; display: block; }
+    .hdr-logo .sub { font-size: 6.5pt; color: #555; margin-top: 2pt; }
+    .hdr-info { display: table-cell; vertical-align: middle; text-align: right; }
+    .doc-tipo { font-size: 11pt; font-weight: bold; text-transform: uppercase; color: #1a1a1a; }
+    .exp-num  { font-size: 7.5pt; color: #888; font-family: 'Courier New', monospace; margin-top: 1pt; }
+
+    /* ── Barra del paciente ── */
+    .pat-bar { width: 100%; border-collapse: collapse; margin-bottom: 6pt; font-size: 7pt; }
+    .pat-bar td { border: 1px solid #bbb; padding: 1.5pt 5pt; vertical-align: top; }
+    .pat-bar b  { font-size: 6pt; color: #555; text-transform: uppercase; display: block; margin-bottom: 0; }
+
+    /* ── Título de sección ── */
+    .sec { margin-top: 8pt; margin-bottom: 4pt; page-break-inside: avoid; }
+    .sec-title {
+      font-size: 8pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3pt;
+      color: #1a3a6b; border-bottom: 1pt solid #b8cfe8; padding-bottom: 2pt;
+    }
+
+    /* ── Tabla de campos ── */
+    .ft { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-bottom: 4pt; }
+    .ft td { border: 1px solid #ccc; padding: 3pt 5pt; vertical-align: middle; }
+    .ft .lbl  { background: #eef2f9; font-weight: bold; font-size: 7.5pt; color: #1a3a6b;
+                white-space: nowrap; width: 22%; }
+    .ft .val  { min-height: 14pt; width: 28%; }
+    .ft .lbl2 { background: #eef2f9; font-weight: bold; font-size: 7.5pt; color: #1a3a6b;
+                white-space: nowrap; width: 22%; }
+    .ft .val2 { min-height: 14pt; width: 28%; }
+    .ft .tall { min-height: 28pt; vertical-align: top; }
+
+    /* ── Área con renglones ── */
+    .lined {
+      border: 1px solid #bbb; padding: 0 6pt; margin-bottom: 4pt;
+      background-image: repeating-linear-gradient(
+        to bottom, transparent 0pt, transparent 15.5pt, #c0d6ed 15.5pt, #c0d6ed 16pt);
+      line-height: 16pt;
+    }
+    .lined-lg {
+      border: 1px solid #bbb; padding: 0 6pt;
+      background-image: repeating-linear-gradient(
+        to bottom, transparent 0pt, transparent 17.5pt, #c0d6ed 17.5pt, #c0d6ed 18pt);
+      line-height: 18pt; font-size: 10pt;
+    }
+
+    /* ── Checkboxes ── */
+    .chk-wrap { font-size: 8pt; }
+    .chk-row  { display: table; width: 100%; border-collapse: collapse; }
+    .chk-cell { display: table-cell; padding: 2pt 4pt; border: 0.5pt solid #ddd;
+                vertical-align: middle; }
+    .chk { display: inline-block; width: 9pt; height: 9pt; border: 1pt solid #555;
+           vertical-align: middle; margin-right: 3pt; }
+
+    /* ── Firma ── */
+    .firma-wrap  { margin-top: 30pt; page-break-inside: avoid; }
+    .firma-row   { display: table; width: 100%; }
+    .firma-cell  { display: table-cell; text-align: center; padding-top: 26pt; }
+    .firma-linea { border-top: 1px solid #444; padding-top: 3pt; display: inline-block; min-width: 70mm; }
+    .firma-nom   { font-size: 8.5pt; font-weight: bold; }
+    .firma-lbl   { font-size: 7.5pt; color: #555; }
+
+    /* ── Alerta alergias ── */
+    .alergia-box { border: 1.5pt solid #dc3545; background: #fff5f5; padding: 3pt 7pt;
+                   margin-bottom: 6pt; font-size: 8.5pt; }
+    .alergia-box b { color: #721c24; }
+  </style>
+</head>
+<body>
+
+{# =====================================================================
+   PÁGINA 1 — FICHA DE IDENTIFICACIÓN
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo">
+      <img src="{{ logo_path }}" alt="{{ hms_org_name }}">
+      <div class="sub">{{ hms_org_legal_name }}</div>
+    </div>
+    <div class="hdr-info">
+      <div class="doc-tipo">Ficha de Identificación</div>
+      <div class="exp-num">{{ expediente.numero }}</div>
+    </div>
+  </div>
+
+  <div class="sec"><div class="sec-title">Datos del paciente</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl">Nombre completo</td>
+      <td class="val" colspan="3" style="font-weight:bold;">{{ patient.nombre_completo | upper }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Fecha de nacimiento</td><td class="val">{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="background:#eef2f9;font-weight:bold;font-size:7.5pt;color:#1a3a6b;white-space:nowrap;width:8%;">Edad</td>
+      <td>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Sexo</td><td class="val">{{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+      <td style="background:#eef2f9;font-weight:bold;font-size:7.5pt;color:#1a3a6b;white-space:nowrap;width:10%;">Tipo de sangre</td>
+      <td>{{ patient.tipo_sangre or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">CURP</td><td class="val" colspan="3">{{ patient.curp or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Teléfono</td><td class="val">{{ patient.telefono or '—' }}</td>
+      <td style="background:#eef2f9;font-weight:bold;font-size:7.5pt;color:#1a3a6b;white-space:nowrap;width:14%;">Correo electrónico</td>
+      <td>{{ patient.email or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Domicilio</td>
+      <td class="val" colspan="3">{{ patient.direccion or '—' }}{% if patient.colonia %}, {{ patient.colonia }}{% endif %}{% if patient.municipio %}, {{ patient.municipio }}{% endif %}{% if patient.estado %}, {{ patient.estado }}{% endif %}{% if patient.codigo_postal %} C.P. {{ patient.codigo_postal }}{% endif %}</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Datos de ingreso</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl">Fecha de ingreso</td><td class="val">{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y %H:%M') if internamiento.fecha_ingreso else '—' }}</td>
+      <td class="lbl2">Tipo</td><td class="val2">{{ internamiento.tipo_display or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Médico tratante</td><td class="val" colspan="3">{{ doc_medico or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Habitación</td><td class="val" colspan="3">{{ internamiento.numero_habitacion or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Motivo de ingreso</td><td class="val tall" colspan="3">{{ internamiento.motivo_ingreso or '' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Diagnóstico de ingreso</td><td class="val tall" colspan="3">{{ internamiento.diagnostico_ingreso or '' }}</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Familiar responsable / Contacto de emergencia</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl">Nombre</td>
+      <td class="val" colspan="3">{{ patient.contacto_emergencia_nombre or '' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Parentesco</td>
+      <td class="val">{{ patient.contacto_emergencia_parentesco or '' }}</td>
+      <td style="background:#eef2f9;font-weight:bold;font-size:7.5pt;color:#1a3a6b;white-space:nowrap;width:10%;">Teléfono</td>
+      <td>{{ patient.telefono_emergencia or '' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Domicilio</td>
+      <td class="val tall" colspan="3">{{ patient.contacto_emergencia_direccion or '' }}</td>
+    </tr>
+  </table>
+
+  <div class="firma-wrap">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:50%;">
+        <div class="firma-linea">
+          <div class="firma-nom">{{ patient.nombre_completo | upper }}</div>
+          <div class="firma-lbl">Firma del paciente o tutor</div>
+        </div>
+      </div>
+      <div class="firma-cell" style="width:50%;">
+        <div class="firma-linea">
+          <div class="firma-nom">{{ patient.contacto_emergencia_nombre or '' }}</div>
+          <div class="firma-lbl">Familiar responsable — Nombre y firma</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# fin página 1 #}
+
+
+{# =====================================================================
+   PÁGINA 2 — HISTORIA CLÍNICA (parte 1)
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Historia Clínica</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Datos del médico que elabora</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl">Fecha de elaboración</td><td class="val tall">&nbsp;</td>
+      <td class="lbl2">Nombre del médico</td><td class="val2 tall">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl">Cédula profesional</td><td class="val tall">&nbsp;</td>
+      <td class="lbl2">Especialidad</td><td class="val2 tall">&nbsp;</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Datos sociodemográficos del paciente</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl">Religión</td><td class="val">&nbsp;</td>
+      <td class="lbl2">Ocupación</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl">Estado civil</td><td class="val">&nbsp;</td>
+      <td class="lbl2">Escolaridad</td><td class="val2">&nbsp;</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Motivo de consulta</div></div>
+  <div class="lined" style="min-height:32pt;">&nbsp;<br>&nbsp;</div>
+
+  <div class="sec"><div class="sec-title">Evolución del padecimiento actual</div></div>
+  <div class="lined" style="min-height:64pt;">&nbsp;<br>&nbsp;<br>&nbsp;<br>&nbsp;</div>
+
+  <div class="sec"><div class="sec-title">Antecedentes Heredofamiliares (AHF)</div></div>
+  <div class="chk-wrap">
+    <div class="chk-row">
+      <div class="chk-cell"><span class="chk"></span>Diabetes</div>
+      <div class="chk-cell"><span class="chk"></span>Hipertensión</div>
+      <div class="chk-cell"><span class="chk"></span>Cáncer</div>
+      <div class="chk-cell"><span class="chk"></span>Enf. renal</div>
+    </div>
+    <div class="chk-row">
+      <div class="chk-cell"><span class="chk"></span>Cardiovascular</div>
+      <div class="chk-cell"><span class="chk"></span>Genéticas</div>
+      <div class="chk-cell" colspan="2"><span class="chk"></span>Otros: ______________________________</div>
+    </div>
+  </div>
+
+  <div class="sec"><div class="sec-title">Antecedentes Personales No Patológicos (ANP)</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl2">Actividad física</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+      <td class="lbl2">Alimentación</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Vivienda</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+      <td class="lbl2">Contacto con animales</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Inmunizaciones</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+      <td class="lbl2">Prótesis / Implantes</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Antecedentes Personales Patológicos (APP)</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl2">Alergias</td><td class="val2" style="min-height:44pt;vertical-align:top;">{{ patient.alergias or '' }}</td>
+      <td class="lbl2">Medicamentos actuales</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Enfermedades crónicas</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+      <td class="lbl2">Cirugías previas</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Hospitalizaciones previas</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+      <td class="lbl2">Traumatismos</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Transfusiones</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+      <td class="lbl2">Enf. de la infancia</td><td class="val2" style="min-height:44pt;vertical-align:top;">&nbsp;</td>
+    </tr>
+  </table>
+  <div class="chk-wrap" style="margin-top:3pt;">
+    <div class="chk-row">
+      <div class="chk-cell"><span class="chk"></span>Tabaquismo &nbsp; Cant: _____</div>
+      <div class="chk-cell"><span class="chk"></span>Alcoholismo &nbsp; Cant: _____</div>
+      <div class="chk-cell"><span class="chk"></span>Toxicomanías: ______________</div>
+      <div class="chk-cell">&nbsp;</div>
+    </div>
+  </div>
+
+  {% if patient.sexo == 'F' %}
+  <div class="sec"><div class="sec-title">Antecedentes Gineco-Obstétricos (AGO)</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl2">Menarca</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Ritmo</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">FUM</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Inicio vida sexual</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Gestas / Partos</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Cesáreas / Abortos</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Último parto</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Planificación familiar</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Última citología</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Resultado</td><td class="val2">&nbsp;</td>
+    </tr>
+  </table>
+  {% endif %}
+
+  <div class="sec"><div class="sec-title">Interrogatorio por Aparatos y Sistemas (IAS)</div></div>
+  <table class="ft">
+    <tr><td class="lbl">Respiratorio / Cardiovascular</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Digestivo</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Endocrino</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Músculo-esquelético</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Génito-urinario</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Hematopoyético</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Piel y faneras</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Neurológico</td><td class="val tall">&nbsp;</td></tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Exploración física</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl2">T.A.</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">F.C.</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">F.R.</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Temperatura</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Peso</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Talla</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr><td class="lbl">Hábitus exterior</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Piel y tegumentos</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Cabeza y cuello</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Tórax</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Abdomen</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Genitales</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Extremidades</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Sistema nervioso</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Diagnóstico y plan</div></div>
+  <table class="ft">
+    <tr><td class="lbl">Diagnósticos</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Plan de estudio</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Plan de manejo</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Pronóstico</td><td class="val" colspan="3">&nbsp;</td></tr>
+  </table>
+
+  <div class="firma-wrap">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:50%;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Médico que elabora — Nombre, firma y cédula</div>
+        </div>
+      </div>
+      <div class="firma-cell" style="width:50%;">
+        <div class="firma-linea">
+          <div class="firma-nom">{{ doc_medico or '' }}</div>
+          <div class="firma-lbl">Médico Tratante — Nombre, firma y cédula</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# fin historia clínica #}
+
+
+{# =====================================================================
+   PÁGINA 4 — NOTA DE INGRESO
+   ===================================================================== #}
+{% for n in range(1, 2) %}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Nota de Ingreso</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <div class="lined-lg" style="min-height: 490pt;">&nbsp;
+  </div>
+
+  <div class="firma-wrap" style="margin-top:10pt;">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del médico</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endfor %}{# fin notas de ingreso #}
+
+
+{# =====================================================================
+   PÁGINAS 5-7 — NOTAS DE EVOLUCIÓN (3 páginas)
+   ===================================================================== #}
+{% for n in range(1, 2) %}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Nota de Evolución</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <div class="lined-lg" style="min-height: 490pt;">&nbsp;
+  </div>
+
+  <div class="firma-wrap" style="margin-top:10pt;">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del médico</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endfor %}{# fin notas de evolución #}
+
+
+{# =====================================================================
+   PÁGINAS 8-9 — ÓRDENES MÉDICAS (2 páginas)
+   ===================================================================== #}
+{% for n in range(1, 2) %}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Orden Médica</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <div class="lined-lg" style="min-height: 490pt;">&nbsp;
+  </div>
+
+  <div class="firma-wrap" style="margin-top:10pt;">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del médico</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endfor %}{# fin órdenes médicas #}
+
+
+{# =====================================================================
+   PÁGINA 10 — NOTA PREANESTÉSICA
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Nota Preanestésica</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <table class="ft">
+    <tr>
+      <td class="lbl2">Fecha</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Anestesiólogo</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Diagnóstico preop.</td><td class="val2" colspan="3">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Cirugía propuesta</td><td class="val2" colspan="3">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Ayuno (horas)</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Anestesia previa</td><td class="val2">&nbsp;</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Antecedentes relevantes</div></div>
+  <div class="chk-wrap">
+    <div class="chk-row">
+      <div class="chk-cell"><span class="chk"></span>Cardiopatía: __________</div>
+      <div class="chk-cell"><span class="chk"></span>Diabetes: __________</div>
+      <div class="chk-cell"><span class="chk"></span>HAS: __________</div>
+      <div class="chk-cell"><span class="chk"></span>Hepatopatía: __________</div>
+    </div>
+    <div class="chk-row">
+      <div class="chk-cell"><span class="chk"></span>Convulsiones</div>
+      <div class="chk-cell"><span class="chk"></span>Asma</div>
+      <div class="chk-cell"><span class="chk"></span>Tabaquismo</div>
+      <div class="chk-cell"><span class="chk"></span>Alcoholismo</div>
+    </div>
+    <div class="chk-row">
+      <div class="chk-cell"><span class="chk"></span>Transfusiones</div>
+      <div class="chk-cell"><span class="chk"></span>Alergias: ______________</div>
+      <div class="chk-cell"><span class="chk"></span>Marcapasos</div>
+      <div class="chk-cell"><span class="chk"></span>Lentes de contacto</div>
+    </div>
+  </div>
+
+  <div class="sec"><div class="sec-title">Revisión por aparatos</div></div>
+  <table class="ft">
+    <tr><td class="lbl">Cardiovascular</td><td class="val tall">&nbsp;</td><td class="lbl">Pulmonar</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Digestivo</td><td class="val tall">&nbsp;</td><td class="lbl">Neurológico</td><td class="val tall">&nbsp;</td></tr>
+    <tr><td class="lbl">Endocrino</td><td class="val tall">&nbsp;</td><td class="lbl">Renal / Hepático</td><td class="val tall">&nbsp;</td></tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Exploración física y vía aérea</div></div>
+  <table class="ft">
+    <tr>
+      <td class="lbl2">T.A.</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">F.C.</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">F.R.</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Temperatura</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Peso / Talla</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Mallampati</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Apertura bucal</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Distancia tiromentoniana</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Movilidad cervical</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Prótesis dental</td><td class="val2">&nbsp;</td>
+    </tr>
+  </table>
+
+  <div class="sec"><div class="sec-title">Plan anestésico</div></div>
+  <table class="ft">
+    <tr><td class="lbl">Tipo de anestesia</td><td class="val">&nbsp;</td><td class="lbl2">Riesgo ASA</td><td class="val2">&nbsp;</td></tr>
+    <tr><td class="lbl">Medicación preanestésica</td><td class="val" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Plan / Observaciones</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+  </table>
+
+  <div class="firma-wrap">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del anestesiólogo</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# fin página 10 #}
+
+
+{# =====================================================================
+   PÁGINA 11 — NOTA PREQUIRÚRGICA
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Nota Prequirúrgica</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <table class="ft">
+    <tr>
+      <td class="lbl2">Fecha elaboración</td><td class="val2" style="min-height:22pt;">&nbsp;</td>
+      <td class="lbl2">Fecha de cirugía</td><td class="val2" style="min-height:22pt;">&nbsp;</td>
+    </tr>
+    <tr><td class="lbl">Diagnóstico preoperatorio</td><td class="val" style="min-height:50pt;vertical-align:top;" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Procedimiento planeado</td><td class="val" style="min-height:50pt;vertical-align:top;" colspan="3">&nbsp;</td></tr>
+    <tr>
+      <td class="lbl2">Tipo de intervención</td><td class="val2" style="min-height:22pt;">&nbsp;</td>
+      <td class="lbl2">Tipo de acceso</td><td class="val2" style="min-height:22pt;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Tipo de anestesia</td><td class="val2" style="min-height:22pt;">&nbsp;</td>
+      <td class="lbl2">Riesgo quirúrgico</td><td class="val2" style="min-height:22pt;">&nbsp;</td>
+    </tr>
+    <tr><td class="lbl">Plan postoperatorio</td><td class="val" style="min-height:70pt;vertical-align:top;" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Pronóstico</td><td class="val" style="min-height:22pt;" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Observaciones</td><td class="val" style="min-height:50pt;vertical-align:top;" colspan="3">&nbsp;</td></tr>
+  </table>
+
+  <div class="firma-wrap">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del médico cirujano</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# fin página 11 #}
+
+
+{# =====================================================================
+   PÁGINA 12 — NOTA POSTQUIRÚRGICA
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Nota Postquirúrgica</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <table class="ft">
+    <tr>
+      <td class="lbl2">Fecha</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Hora inicio / fin</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Cirujano</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Anestesiólogo</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Instrumentista</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Circulante</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr><td class="lbl">Dx. preoperatorio</td><td class="val" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Dx. postoperatorio</td><td class="val" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Operación realizada</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Técnica quirúrgica</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Hallazgos</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr>
+      <td class="lbl2">Sangrado estimado</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Diuresis</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Fluidos administrados</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Transfusiones</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Gasas al inicio / fin</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Muestra para biopsia</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr><td class="lbl">Complicaciones</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Estado postquirúrgico</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Plan postquirúrgico</td><td class="val tall" colspan="3">&nbsp;</td></tr>
+    <tr><td class="lbl">Pronóstico</td><td class="val" colspan="3">&nbsp;</td></tr>
+  </table>
+
+  <div class="firma-wrap" style="margin-top:30pt;">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:50%; padding-top:50pt;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del cirujano</div>
+        </div>
+      </div>
+      <div class="firma-cell" style="width:50%; padding-top:50pt;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del anestesiólogo</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# fin página 12 #}
+
+
+{# =====================================================================
+   PÁGINA 13 — NOTA DE EGRESO
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Nota de Egreso</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  <table class="ft">
+    <tr>
+      <td class="lbl2">Fecha de egreso</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Motivo de egreso</td>
+      <td class="val2">
+        <span class="chk"></span>Curación &nbsp;
+        <span class="chk"></span>Mejoría &nbsp;
+        <span class="chk"></span>Voluntario &nbsp;
+        <span class="chk"></span>Traslado &nbsp;
+        <span class="chk"></span>Defunción
+      </td>
+    </tr>
+    <tr><td class="lbl">Diagnóstico definitivo</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Resumen clínico</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;<br>&nbsp;<br>&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Condición al egreso</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Problemas pendientes</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Plan terapéutico</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Indicaciones / Control</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;<br>&nbsp;</td></tr>
+    <tr><td class="lbl">Pronóstico</td><td class="val tall" colspan="3">&nbsp;<br>&nbsp;</td></tr>
+  </table>
+
+  <div class="firma-wrap">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Nombre, firma y cédula del médico</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# fin página 13 #}
+
+
+{# =====================================================================
+   PÁGINA 14 — HOJA DE ANESTESIOLOGÍA
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Hoja de Anestesiología</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:40%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:15%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:10%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td style="width:35%;"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico / Procedimiento</b>{{ internamiento.diagnostico_ingreso or '—' }}</td>
+      <td><b>Fecha</b>___ / ___ / _______</td>
+      <td><b>Grupo sanguíneo</b>___________</td>
+    </tr>
+  </table>
+
+  <table class="ft" style="margin-bottom:5pt;">
+    <tr>
+      <td class="lbl2">Tipo de anestesia</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Riesgo ASA</td><td class="val2">I &nbsp; II &nbsp; III &nbsp; IV &nbsp; V &nbsp; VI</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Anestesiólogo</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Hora inicio / fin</td><td class="val2">&nbsp;</td>
+    </tr>
+  </table>
+
+  {# Medicación preanestésica #}
+  <div class="sec"><div class="sec-title">Medicación Preanestésica</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt; margin-bottom:5pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:40%;">Medicamento</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:15%;">Dosis</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:10%;">Vía</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:15%;">Hora</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9;">Observaciones</th>
+    </tr>
+    {% for _ in range(3) %}
+    <tr style="height:16pt;">
+      {% for _ in range(5) %}<td style="border:1px solid #bbb;"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Monitoreo intraoperatorio #}
+  <div class="sec"><div class="sec-title">Monitoreo Intraoperatorio — Signos Vitales</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:7.5pt; margin-bottom:5pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 4px; background:#eef2f9; width:18%;">Parámetro \ Tiempo (min)</th>
+      {% for t in ['0','15','30','45','60','75','90','105','120','135','150','165'] %}
+      <th style="border:1px solid #bbb; padding:2px 3px; background:#eef2f9; text-align:center;">{{ t }}</th>
+      {% endfor %}
+    </tr>
+    {% for param in ['T.A. sistólica','T.A. diastólica','F.C. (lpm)','SpO₂ (%)','F.R. (rpm)','Temperatura (°C)','EtCO₂'] %}
+    <tr style="height:15pt;">
+      <td style="border:1px solid #bbb; padding:2px 4px; font-size:7pt;">{{ param }}</td>
+      {% for _ in range(12) %}<td style="border:1px solid #bbb;"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  <table class="ft" style="margin-bottom:5pt;">
+    <tr>
+      <td class="lbl2">Sangrado estimado</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Diuresis</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Soluciones IV (total)</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Duración total</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl">Medicamentos intraoperatorios</td><td class="val tall" colspan="3">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl">Incidentes / Observaciones</td><td class="val tall" colspan="3">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl">Condición al pasar a recuperación</td><td class="val tall" colspan="3">&nbsp;</td>
+    </tr>
+  </table>
+
+  <div class="firma-wrap" style="margin-top:12pt;">
+    <div class="firma-row">
+      <div class="firma-cell" style="width:55%;">&nbsp;</div>
+      <div class="firma-cell" style="width:45%; padding-top:40pt;">
+        <div class="firma-linea">
+          <div class="firma-nom">&nbsp;</div>
+          <div class="firma-lbl">Anestesiólogo — Nombre, firma y sello</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# fin página 14 #}
+
+
+{# =====================================================================
+   PÁGINA 15 — REGISTRO DE ENFERMERÍA — QUIRÓFANO
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Reg. Enfermería — Quirófano</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:40%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:10%;"><b>Edad</b>{{ patient.edad or '—' }}</td>
+      <td style="width:10%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '—' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  {# Datos del procedimiento #}
+  <table class="ft" style="margin-bottom:4pt;">
+    <tr>
+      <td class="lbl2">Cirujano</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Anestesiólogo</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Fecha</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Hora inicio / fin</td><td class="val2">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="lbl2">Diagnóstico / Procedimiento</td><td class="val2">&nbsp;</td>
+      <td class="lbl2">Tipo de anestesia</td><td class="val2">&nbsp;</td>
+    </tr>
+  </table>
+
+  {# Signos vitales trans/post-op #}
+  <div class="sec"><div class="sec-title">Signos Vitales Trans/Post-operatorios</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:7.5pt; margin-bottom:4pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 4px; background:#eef2f9; width:22%;">Parámetro</th>
+      {% for h in ['08','09','10','11','12','13','14','15','16','17','18','19'] %}
+      <th style="border:1px solid #bbb; padding:2px; background:#eef2f9; text-align:center;">{{ h }}h</th>
+      {% endfor %}
+    </tr>
+    {% for param in ['T.A. sistólica','T.A. diastólica','F.C. (lpm)','F.R. (rpm)','Temperatura (°C)','SpO₂ (%)','EVA'] %}
+    <tr style="height:14pt;">
+      <td style="border:1px solid #bbb; padding:2px 4px;">{{ param }}</td>
+      {% for _ in range(12) %}<td style="border:1px solid #bbb;"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Medicamentos #}
+  <div class="sec"><div class="sec-title">Medicamentos y Soluciones</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:7.5pt; margin-bottom:4pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9;">Medicamento</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:10%;">Dosis</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:8%;">Vía</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:12%;">Frecuencia</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:28%;">Horario administrado</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:8%;">Alto riesgo</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:8%;">Doble verif.</th>
+    </tr>
+    {% for _ in range(6) %}
+    <tr style="height:14pt;">{% for _ in range(7) %}<td style="border:1px solid #bbb;"></td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+
+  {# Reporte de enfermería #}
+  <div class="sec"><div class="sec-title">Reporte de Enfermería</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:3px 5px; background:#d8e8d8; text-align:center; width:33%;">Turno Matutino (07–15 h)</th>
+      <th style="border:1px solid #bbb; padding:3px 5px; background:#e8e8d8; text-align:center; width:33%;">Turno Vespertino (15–23 h)</th>
+      <th style="border:1px solid #bbb; padding:3px 5px; background:#d8d8e8; text-align:center;">Turno Nocturno (23–07 h)</th>
+    </tr>
+    <tr>
+      {% for _ in range(3) %}
+      <td style="border:1px solid #bbb; padding:2px 5px; height:44pt; vertical-align:top;"></td>
+      {% endfor %}
+    </tr>
+    <tr>
+      {% for _ in range(3) %}
+      <td style="border:1px solid #bbb; padding:3px 5px; font-size:7pt;">
+        Nombre: ________________________ Cédula: _____________<br>Firma: ____________________________
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
+
+</div>{# fin página 15 #}
+
+
+{# =====================================================================
+   PÁGINA 16 — REGISTRO DE ENFERMERÍA — HOSPITALIZACIÓN
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Reg. Enfermería — Hospitalización</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  {# Signos vitales por turno #}
+  <div class="sec"><div class="sec-title">Signos Vitales</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:7.5pt; margin-bottom:4pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 4px; background:#eef2f9; width:22%;">Parámetro</th>
+      {% for h in ['08','10','12','14','16','18','20','22','24','02','04','06'] %}
+      <th style="border:1px solid #bbb; padding:2px; background:#eef2f9; text-align:center;">{{ h }}h</th>
+      {% endfor %}
+    </tr>
+    {% for param in ['F.C. (lpm)','F.R. (rpm)','T.A. sistólica','T.A. diastólica','Temperatura (°C)','SpO₂ (%)','EVA','Glucometría','Glasgow','Riesgo caídas','Braden'] %}
+    <tr style="height:14pt;">
+      <td style="border:1px solid #bbb; padding:2px 4px; font-size:7pt;">{{ param }}</td>
+      {% for _ in range(12) %}<td style="border:1px solid #bbb;"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Control de líquidos #}
+  <div class="sec"><div class="sec-title">Control de Líquidos</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt; margin-bottom:4pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#d8e8d8; text-align:center;" colspan="2">Ingresos</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#e8d8d8; text-align:center;" colspan="2">Egresos</th>
+    </tr>
+    {% for ing, eg in [('Vía oral (ml)','Uresis (ml)'),('Soluciones I.V.','Evacuaciones'),
+                       ('Infusiones','Vómito'),('Medicamentos','Drenes'),
+                       ('Nutrición parenteral','Sondas'),('Sangre/hemoderivados','Sangrado'),
+                       ('Otros','Pérdidas insensibles'),('Total ingresos','Total egresos'),
+                       ('','Balance de líquidos')] %}
+    <tr style="height:14pt;">
+      <td style="border:1px solid #bbb; padding:2px 5px; width:28%;">{{ ing }}</td>
+      <td style="border:1px solid #bbb; padding:2px; width:22%;"></td>
+      <td style="border:1px solid #bbb; padding:2px 5px; width:28%;">{{ eg }}</td>
+      <td style="border:1px solid #bbb; padding:2px; width:22%;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Reporte de enfermería #}
+  <div class="sec"><div class="sec-title">Reporte de Enfermería por Turno</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt;">
+    <tr>
+      <th style="border:1px solid #bbb; width:8%;"></th>
+      <th style="border:1px solid #bbb; padding:3px 5px; background:#d8e8d8; text-align:center;">Turno Matutino (07–15 h)</th>
+      <th style="border:1px solid #bbb; padding:3px 5px; background:#e8e8d8; text-align:center;">Turno Vespertino (15–23 h)</th>
+      <th style="border:1px solid #bbb; padding:3px 5px; background:#d8d8e8; text-align:center;">Turno Nocturno (23–07 h)</th>
+    </tr>
+    <tr>
+      <td style="border:1px solid #bbb; padding:2px 4px; font-size:7pt; text-align:center;">Notas</td>
+      {% for _ in range(3) %}
+      <td style="border:1px solid #bbb; padding:2px 5px; height:44pt; vertical-align:top;"></td>
+      {% endfor %}
+    </tr>
+    <tr>
+      <td style="border:1px solid #bbb; padding:2px 4px; font-size:7pt; text-align:center;">Firma</td>
+      {% for _ in range(3) %}
+      <td style="border:1px solid #bbb; padding:3px 5px; font-size:7pt;">
+        Nombre: ________________________ Cédula: _____________<br>Firma: ____________________________
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
+
+</div>{# fin página 16 #}
+
+
+{# =====================================================================
+   PÁGINA 17 — REGISTRO DE ENFERMERÍA — RECUPERACIÓN POST-QX
+   ===================================================================== #}
+<div class="page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Reg. Enfermería — Recuperación</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  {# Signos vitales post-op #}
+  <div class="sec" style="margin-top:4pt; margin-bottom:2pt;"><div class="sec-title">Signos Vitales Post-operatorios</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:7.5pt; margin-bottom:3pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 4px; background:#eef2f9; width:22%;">Parámetro</th>
+      {% for _ in range(10) %}
+      <th style="border:1px solid #bbb; padding:2px; background:#eef2f9; text-align:center; font-size:7pt;">Hora:___</th>
+      {% endfor %}
+    </tr>
+    {% for param in ['Presión arterial','F.C. (lpm)','F.R. (rpm)','Temperatura (°C)','SpO₂ (%)','EVA'] %}
+    <tr style="height:11pt;">
+      <td style="border:1px solid #bbb; padding:1px 4px;">{{ param }}</td>
+      {% for _ in range(10) %}<td style="border:1px solid #bbb;"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Valoración de Aldrete #}
+  <div class="sec" style="margin-top:4pt; margin-bottom:2pt;"><div class="sec-title">Valoración de Aldrete</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:7.5pt; margin-bottom:3pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:20%;">Criterio</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9;">Descripción</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:8%; text-align:center;">Pts</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:12%; text-align:center;">Resultado</th>
+    </tr>
+    {% set aldrete = [
+      ('Actividad muscular', [('Mueve las 4 extremidades voluntariamente o al pedirle','2'),('Mueve 2 extremidades voluntariamente o al pedirle','1'),('No mueve las extremidades','0')]),
+      ('Respiración', [('Respiración amplia y tose libremente','2'),('Respiración limitada o disnea','1'),('No respira espontáneamente','0')]),
+      ('Circulación', [('T.A. ±20% del nivel pre-anestésico','2'),('T.A. ±20–49% del nivel pre-anestésico','1'),('T.A. ±50% del nivel pre-anestésico','0')]),
+      ('Conciencia', [('Despierto y contesta preguntas','2'),('Despierto cuando se le llama','1'),('No responde','0')]),
+      ('Oxigenación', [('SpO₂ 95–100% con aire ambiente','2'),('SpO₂ 90–94% con O₂ suplementario','1'),('SpO₂ <90% con O₂ suplementario','0')]),
+    ] %}
+    {% for criterio, niveles in aldrete %}
+    {% for desc, pts in niveles %}
+    <tr style="height:10pt;">
+      {% if loop.index0 == 0 %}<td rowspan="3" style="border:1px solid #bbb; padding:1px 5px; font-weight:bold; vertical-align:middle;">{{ criterio }}</td>{% endif %}
+      <td style="border:1px solid #bbb; padding:1px 5px;">{{ desc }}</td>
+      <td style="border:1px solid #bbb; padding:1px; text-align:center;">{{ pts }}</td>
+      {% if loop.index0 == 0 %}<td rowspan="3" style="border:1px solid #bbb; text-align:center; vertical-align:middle; font-size:12pt;"></td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% endfor %}
+    <tr style="background:#f8f8e8;">
+      <td colspan="2" style="border:1px solid #bbb; padding:2px 5px; font-weight:bold; text-align:right;">TOTAL ALDRETE &nbsp;(Alta ≥ 9 puntos)</td>
+      <td colspan="2" style="border:2px solid #bbb; padding:3px; text-align:center; font-size:13pt; font-weight:bold;"></td>
+    </tr>
+  </table>
+
+  {# Medicamentos en recuperación #}
+  <div class="sec" style="margin-top:4pt; margin-bottom:2pt;"><div class="sec-title">Medicamentos y Soluciones en Recuperación</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:7.5pt; margin-bottom:3pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:10%;">Hora</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9;">Medicamento / Solución</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:12%;">Dosis</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:8%;">Vía</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:22%;">Dilución / Vel. infusión</th>
+    </tr>
+    {% for _ in range(5) %}
+    <tr style="height:12pt;">{% for _ in range(5) %}<td style="border:1px solid #bbb;"></td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+
+  {# Reporte #}
+  <div class="sec" style="margin-top:4pt; margin-bottom:2pt;"><div class="sec-title">Reporte de Enfermería</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#d8e8d8; text-align:center; width:33%;">Turno Matutino</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#e8e8d8; text-align:center; width:33%;">Turno Vespertino</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#d8d8e8; text-align:center;">Turno Nocturno</th>
+    </tr>
+    <tr>
+      {% for _ in range(3) %}<td style="border:1px solid #bbb; padding:2px 5px; height:22pt; vertical-align:top;"></td>{% endfor %}
+    </tr>
+    <tr>
+      {% for _ in range(3) %}
+      <td style="border:1px solid #bbb; padding:2px 5px; font-size:7pt;">
+        Enfermera(o): ___________________________<br>Cédula: ____________ &nbsp; Firma: ______________
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
+
+</div>{# fin página 17 #}
+
+
+{# =====================================================================
+   PÁGINA 18 — CONSUMO DE MATERIAL
+   ===================================================================== #}
+<div class="last-page">
+
+  <div class="hdr">
+    <div class="hdr-logo"><img src="{{ logo_path }}" alt="{{ hms_org_name }}"><div class="sub">{{ hms_org_legal_name }}</div></div>
+    <div class="hdr-info"><div class="doc-tipo">Consumo de Material</div><div class="exp-num">{{ expediente.numero }}</div></div>
+  </div>
+  <table class="pat-bar">
+    <tr>
+      <td style="width:38%;"><b>Paciente</b>{{ patient.nombre_completo | upper }}</td>
+      <td style="width:20%;"><b>F. Nacimiento</b>{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td style="width:12%;"><b>Edad</b>{{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+      <td style="width:8%;"><b>Sexo</b>{{ 'M' if patient.sexo == 'M' else 'F' }}</td>
+      <td><b>Habitación</b>{{ internamiento.numero_habitacion or '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Diagnóstico médico</b>{{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2"><b>F. Ingreso</b>{{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Fecha actual</b>___________</td>
+    </tr>
+    <tr>
+      <td colspan="2"><b>Médico tratante</b>{{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td><b>Dieta</b>____________</td>
+      <td colspan="2"><b>Alergias</b>{{ patient.alergias or 'Ninguna conocida' }}</td>
+    </tr>
+  </table>
+
+  {# Renta de equipo #}
+  <div class="sec"><div class="sec-title">Renta de Equipo</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt; margin-bottom:4pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:55%;">Equipo</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:10%; text-align:center;">Cant.</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9;">Observaciones</th>
+    </tr>
+    {% for item in ['Aspirador','Capnógrafo','Electrocauterio','Equipo Kidde','Hielera continua',
+                    'Máquina de anestesia','Microscopio','Torre laparoscópica','Ultrasonido',
+                    'Otro: ________________________'] %}
+    <tr style="height:14pt;">
+      <td style="border:1px solid #bbb; padding:2px 5px;">{{ item }}</td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Medicamentos #}
+  <div class="sec"><div class="sec-title">Medicamentos</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt; margin-bottom:4pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:42%;">Medicamento</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:15%;">Presentación</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:8%; text-align:center;">Cant.</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9;">Observaciones</th>
+    </tr>
+    {% for item in ['Adrenalina','Atropina','Bupivacaína','Dexametasona','Dipirona','Fentanilo',
+                    'Ketorolaco','Lidocaína','Metoclopramida','Midazolam','Morfina',
+                    'Ondansetrón','Propofol','Tramadol','Otro: _______________','Otro: _______________'] %}
+    <tr style="height:13pt;">
+      <td style="border:1px solid #bbb; padding:2px 5px;">{{ item }}</td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Material y suministros #}
+  <div class="sec"><div class="sec-title">Material y Suministros</div></div>
+  <table style="width:100%; border-collapse:collapse; font-size:8pt; margin-bottom:4pt;">
+    <tr>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:42%;">Artículo</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:12%;">Unidad</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9; width:8%; text-align:center;">Cant.</th>
+      <th style="border:1px solid #bbb; padding:2px 5px; background:#eef2f9;">Observaciones</th>
+    </tr>
+    {% for item in ['Catéter IV','Compresas estériles','Equipo de venoclisis','Gasa grande',
+                    'Gasa mediana','Guantes estériles (par)','Jeringa 3 ml','Jeringa 5 ml',
+                    'Jeringa 10 ml','Jeringa 20 ml','Sonda Foley','Sutura: ___________________',
+                    'Sutura: ___________________','Otro: _______________'] %}
+    <tr style="height:13pt;">
+      <td style="border:1px solid #bbb; padding:2px 5px;">{{ item }}</td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+      <td style="border:1px solid #bbb; padding:2px;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <table style="width:100%; border-collapse:collapse; font-size:8pt;">
+    <tr>
+      <td style="border:1px solid #bbb; padding:4px 6px; width:50%;">
+        <b>Elaboró:</b> _________________________________________<br>
+        <b>Cargo:</b> __________________________ &nbsp; <b>Firma:</b> __________________
+      </td>
+      <td style="border:1px solid #bbb; padding:4px 6px;">
+        <b>Revisó / Jefatura:</b> ____________________________<br>
+        <b>Firma:</b> __________________________________________________
+      </td>
+    </tr>
+  </table>
+
+</div>{# fin página 18 #}
+
+</body>
+</html>

@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+{% block title %}Expediente {{ expediente.numero }} — {{ patient.nombre_completo }}{% endblock %}
+
+{% block content %}
+
+{# ── Encabezado ─────────────────────────────────────────────────────────── #}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+  <div>
+    <a href="{{ url_for('internamientos.detalle_internamiento', internamiento_id=internamiento.id) }}"
+       class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Volver al internamiento
+    </a>
+    <h2 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-folder2-open me-2"></i>Expediente médico
+      <span class="font-monospace fs-5 text-muted ms-2">{{ expediente.numero }}</span>
+    </h2>
+    <span class="text-muted">
+      {{ patient.nombre_completo }}
+      {% if patient.edad %} · {{ patient.edad }} años{% endif %}
+      {% if patient.sexo %} · {{ 'Masculino' if patient.sexo == 'M' else 'Femenino' }}{% endif %}
+      · {{ internamiento.tipo_display }}
+    </span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('expediente.datos_generales', expediente_id=expediente.id) }}"
+       class="btn btn-outline-primary btn-sm" target="_blank">
+      <i class="bi bi-printer me-1"></i>Imprimir ficha
+    </a>
+    <a href="{{ url_for('expediente.consentimientos_imprimir', expediente_id=expediente.id) }}"
+       class="btn btn-outline-primary btn-sm" target="_blank">
+      <i class="bi bi-files me-1"></i>Imprimir consentimientos
+    </a>
+  </div>
+</div>
+
+{# ── Alerta alergias ────────────────────────────────────────────────────── #}
+{% if patient.alergias %}
+<div class="alert alert-danger py-2 mb-4">
+  <i class="bi bi-exclamation-triangle me-1"></i>
+  <strong>Alergias:</strong> {{ patient.alergias }}
+</div>
+{% endif %}
+
+{# ── Resumen rápido del internamiento ───────────────────────────────────── #}
+<div class="card mb-4 border-0 bg-light">
+  <div class="card-body py-2">
+    <div class="row g-3 small text-muted">
+      <div class="col-sm-3">
+        <span class="fw-semibold d-block text-dark">Médico tratante</span>
+        {{ internamiento.medico.nombre_completo if internamiento.medico else '—' }}
+      </div>
+      <div class="col-sm-3">
+        <span class="fw-semibold d-block text-dark">Fecha de ingreso</span>
+        {{ internamiento.fecha_ingreso | local_dt('%d/%m/%Y %H:%M') }}
+      </div>
+      <div class="col-sm-3">
+        <span class="fw-semibold d-block text-dark">Diagnóstico de ingreso</span>
+        {{ internamiento.diagnostico_ingreso or '—' }}
+      </div>
+      <div class="col-sm-3">
+        <span class="fw-semibold d-block text-dark">Estado</span>
+        <span class="badge {{ 'bg-success' if internamiento.estado == 'abierto' else 'bg-secondary' }}">
+          {{ internamiento.estado | title }}
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── Secciones por grupo ─────────────────────────────────────────────────── #}
+{% for grupo in grupos_orden %}
+{% set secciones = grupos[grupo] %}
+<h5 class="fw-semibold mt-4 mb-3" style="color: var(--brand-gray);">
+  {% if grupo == 'Admisión' %}<i class="bi bi-door-open me-2"></i>
+  {% elif grupo == 'Clínico' %}<i class="bi bi-journal-medical me-2"></i>
+  {% elif grupo == 'Quirúrgico' %}<i class="bi bi-scissors me-2"></i>
+  {% elif grupo == 'Enfermería' %}<i class="bi bi-clipboard2-heart me-2"></i>
+  {% else %}<i class="bi bi-paperclip me-2"></i>{% endif %}
+  {{ grupo }}
+</h5>
+
+<div class="row g-3 mb-2">
+  {% for sec in secciones %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100 {{ '' if sec.implementado else 'opacity-75' }}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <i class="bi {{ sec.icono }} fs-5 text-secondary"></i>
+            <span class="fw-semibold">{{ sec.nombre }}</span>
+          </div>
+          {% if sec.solo_impresion %}
+          <span class="badge bg-info text-dark" title="Solo impresión en blanco">
+            <i class="bi bi-printer"></i>
+          </span>
+          {% elif sec.id == 'consentimiento_hospitalizacion' %}
+            {% if cons_map | length == 4 %}
+            <span class="badge bg-success">Completo</span>
+            {% elif cons_map | length > 0 %}
+            <span class="badge bg-warning text-dark">{{ cons_map | length }}/4</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'ine_upload' %}
+            {% if ine_map | length == 2 %}
+            <span class="badge bg-success">Completo</span>
+            {% elif ine_map | length == 1 %}
+            <span class="badge bg-warning text-dark">1/2</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'nota_evolucion' %}
+            {% set n_ev = expediente.notas_evolucion | length %}
+            <span class="badge {{ 'bg-success' if n_ev > 0 else 'bg-warning text-dark' }}">{{ n_ev ~ ' nota(s)' if n_ev > 0 else 'Pendiente' }}</span>
+          {% elif sec.id == 'ordenes_medicas' %}
+            {% set n_ord = expediente.ordenes_medicas | length %}
+            <span class="badge {{ 'bg-success' if n_ord > 0 else 'bg-warning text-dark' }}">{{ n_ord ~ ' orden(es)' if n_ord > 0 else 'Pendiente' }}</span>
+          {% elif sec.id == 'historia_clinica' %}
+            {% if expediente.historia_clinica %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'nota_ingreso' %}
+            {% if expediente.nota_ingreso %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'nota_egreso' %}
+            {% if expediente.nota_egreso %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'nota_preanestesica' %}
+            {% if expediente.nota_preanestesica %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'nota_prequirurgica' %}
+            {% if expediente.nota_prequirurgica %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'marcaje_quirurgico' %}
+            {% if expediente.checklist_quirurgico %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'nota_postquirurgica' %}
+            {% if expediente.nota_postquirurgica %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'reg_enf_quirofano' %}
+            {% if expediente.reg_enf_quirofano %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'reg_enf_hospitalizacion' %}
+            {% if expediente.reg_enf_hospitalizacion %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'reg_enf_recuperacion' %}
+            {% if expediente.reg_enf_recuperacion %}
+            <span class="badge bg-success">Guardado</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pendiente</span>
+            {% endif %}
+          {% elif sec.id == 'otros_documentos' %}
+            {% set n_docs = expediente.otros_documentos | length %}
+            <span class="badge {{ 'bg-success' if n_docs > 0 else 'bg-warning text-dark' }}">
+              {{ n_docs ~ ' doc(s)' if n_docs > 0 else 'Pendiente' }}
+            </span>
+          {% elif sec.implementado %}
+          <span class="badge bg-warning text-dark">Pendiente</span>
+          {% else %}
+          <span class="badge bg-light text-muted border">Próximamente</span>
+          {% endif %}
+        </div>
+        <p class="small text-muted mb-3">{{ sec.descripcion }}</p>
+        <div class="d-flex gap-2">
+          {% if sec.id == 'datos_generales' %}
+          <a href="{{ url_for('expediente.datos_generales', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>Ver
+          </a>
+          <a href="{{ url_for('expediente.datos_generales', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'consentimiento_hospitalizacion' %}
+          {% set n_cons = cons_map | length %}
+          <a href="{{ url_for('expediente.consentimientos_hub', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>Ver ({{ n_cons }}/4)
+          </a>
+          <a href="{{ url_for('expediente.consentimientos_imprimir', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'ine_upload' %}
+          {% set n_ine = (ine_map.paciente | default({}) | length) + (ine_map.familiar | default({}) | length) %}
+          <a href="{{ url_for('expediente.ine', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-credit-card-2-front me-1"></i>
+            Abrir ({{ n_ine }}/4)
+          </a>
+          {% elif sec.id == 'nota_evolucion' %}
+          {% set n_ev = expediente.notas_evolucion | length %}
+          <a href="{{ url_for('expediente.notas_evolucion', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>Ver ({{ n_ev }})
+          </a>
+          <a href="{{ url_for('expediente.notas_evolucion', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'ordenes_medicas' %}
+          {% set n_ord = expediente.ordenes_medicas | length %}
+          <a href="{{ url_for('expediente.ordenes_medicas', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>Ver ({{ n_ord }})
+          </a>
+          <a href="{{ url_for('expediente.ordenes_medicas', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'historia_clinica' %}
+          <a href="{{ url_for('expediente.historia_clinica', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.historia_clinica else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.historia_clinica', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'nota_ingreso' %}
+          <a href="{{ url_for('expediente.nota_ingreso', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.nota_ingreso else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.nota_ingreso', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'nota_egreso' %}
+          <a href="{{ url_for('expediente.nota_egreso', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.nota_egreso else 'Llenar' }}
+          </a>
+          {% if expediente.nota_egreso %}
+          <a href="{{ url_for('expediente.nota_egreso', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% endif %}
+          {% elif sec.id == 'nota_preanestesica' %}
+          <a href="{{ url_for('expediente.nota_preanestesica', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.nota_preanestesica else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.nota_preanestesica', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'nota_prequirurgica' %}
+          <a href="{{ url_for('expediente.nota_prequirurgica', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.nota_prequirurgica else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.nota_prequirurgica', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'marcaje_quirurgico' %}
+          <a href="{{ url_for('expediente.checklist_quirurgico', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.checklist_quirurgico else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.checklist_quirurgico', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'hoja_anestesiologia' %}
+          <a href="{{ url_for('expediente.hoja_anestesiologia', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir en blanco
+          </a>
+          {% elif sec.id == 'consumo_material' %}
+          <a href="{{ url_for('expediente.consumo_material', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir en blanco
+          </a>
+          {% elif sec.id == 'reg_enf_quirofano' %}
+          <a href="{{ url_for('expediente.reg_enf_quirofano', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.reg_enf_quirofano else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.reg_enf_quirofano', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'reg_enf_hospitalizacion' %}
+          <a href="{{ url_for('expediente.reg_enf_hospitalizacion', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.reg_enf_hospitalizacion else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.reg_enf_hospitalizacion', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'reg_enf_recuperacion' %}
+          <a href="{{ url_for('expediente.reg_enf_recuperacion', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.reg_enf_recuperacion else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.reg_enf_recuperacion', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'nota_postquirurgica' %}
+          <a href="{{ url_for('expediente.nota_postquirurgica', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>{{ 'Ver' if expediente.nota_postquirurgica else 'Llenar' }}
+          </a>
+          <a href="{{ url_for('expediente.nota_postquirurgica', expediente_id=expediente.id) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </a>
+          {% elif sec.id == 'otros_documentos' %}
+          {% set n_docs = expediente.otros_documentos | length %}
+          <a href="{{ url_for('expediente.otros_documentos', expediente_id=expediente.id) }}"
+             class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-paperclip me-1"></i>Abrir ({{ n_docs }})
+          </a>
+          {% elif sec.implementado %}
+          <button class="btn btn-sm btn-outline-primary" disabled>
+            <i class="bi bi-pencil me-1"></i>Editar
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" disabled>
+            <i class="bi bi-printer me-1"></i>Imprimir
+          </button>
+          {% elif sec.solo_impresion %}
+          <button class="btn btn-sm btn-outline-secondary" disabled title="Disponible próximamente">
+            <i class="bi bi-printer me-1"></i>Imprimir en blanco
+          </button>
+          {% else %}
+          <button class="btn btn-sm btn-outline-secondary" disabled>
+            <i class="bi bi-lock me-1"></i>No disponible aún
+          </button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+
+<div class="mt-4">
+  <small class="text-muted">
+    Expediente creado el {{ expediente.created_at | local_dt }}
+    {% if expediente.creator %} por {{ expediente.creator.nombre_completo }}{% endif %}
+  </small>
+</div>
+
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ plan.nombre }} — Nueva bitácora{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-journal-text me-2 text-primary"></i>{{ plan.nombre }}</h4>
+    <small class="text-muted">
+      {{ plan.area.nombre if plan.area else '' }}
+      {% if plan.periodicidad %} · {{ plan.periodicidad }}{% endif %}
+    </small>
+  </div>
+  <a href="{{ url_for('ctrl_bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Control
+  </a>
+</div>
+
+{% if plan.instrucciones %}
+<div class="alert alert-light border mb-3 py-2">
+  <small class="text-muted fw-semibold">Instrucciones:</small><br>
+  <small>{{ plan.instrucciones }}</small>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="plan_id" value="{{ plan.id }}">
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Inicio del periodo <span class="text-danger">*</span></label>
+          <input type="date" name="fecha_inicio" class="form-control" required value="{{ fecha_inicio_sug }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Fin del periodo <span class="text-danger">*</span></label>
+          <input type="date" name="fecha_fin" class="form-control" required value="{{ fecha_fin_sug }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Realizado por</label>
+          <input type="text" class="form-control" disabled value="{{ current_user.nombre_completo }}">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Observaciones / Registro del periodo</label>
+        <textarea name="cuerpo" class="form-control" rows="6"
+                  placeholder="Describe lo observado durante el periodo: avistamientos, incidencias, condiciones encontradas…"></textarea>
+        <div class="form-text">Incluye fechas, ubicaciones o cualquier detalle relevante.</div>
+      </div>
+
+      <div class="card border-warning mb-3">
+        <div class="card-body py-2 px-3">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="accion_correctiva" value="1"
+                   id="accion_check" onchange="document.getElementById('accion_desc_div').classList.toggle('d-none', !this.checked)">
+            <label class="form-check-label fw-semibold" for="accion_check">
+              <i class="bi bi-wrench me-1 text-warning"></i>Se realizó una acción correctiva
+            </label>
+          </div>
+          <div id="accion_desc_div" class="d-none">
+            <label class="form-label">Descripción de la acción realizada</label>
+            <textarea name="accion_descripcion" class="form-control" rows="3"
+                      placeholder="Describe qué se hizo, quién lo realizó, materiales usados, resultado…"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('ctrl_bitacoras.hub') }}" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" id="btnGuardarBit" class="btn btn-primary">
+          <i class="bi bi-save me-1"></i>Guardar bitácora
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.querySelector('form').addEventListener('submit', function() {
+  const btn = document.getElementById('btnGuardarBit');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...'; }
+});
+</script>
+{% endblock %}

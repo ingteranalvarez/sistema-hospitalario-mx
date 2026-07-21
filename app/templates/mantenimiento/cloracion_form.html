@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Registro de Cloración — Semana {{ semana }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-droplet-fill me-2 text-info"></i>Registro semanal de cloración</h4>
+    <small class="text-muted">Semana {{ semana }} — MNT-PR-001-00-Rev.03</small>
+  </div>
+  <a href="{{ url_for('mantenimiento.cloracion_hub') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Bitácoras
+  </a>
+</div>
+
+<form method="post" id="formCloracion">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="row g-2 mb-3">
+    <div class="col-md-3">
+      <label class="form-label small">Fecha del registro <span class="text-danger">*</span></label>
+      <input type="date" name="fecha_registro" class="form-control" value="{{ hoy }}" required>
+    </div>
+  </div>
+
+  {# ── MNT-PR-001-02: Lecturas de cloro residual libre ──────────────────────── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold bg-info bg-opacity-10">
+      <i class="bi bi-eyedropper me-1"></i>
+      MNT-PR-001-02-Rev.01 — Registro de cloro residual libre
+      <span class="text-muted small fw-normal ms-2">(mín. 2 lecturas por sistema)</span>
+    </div>
+    <div class="card-body">
+      <p class="small text-muted mb-3">
+        Rangos:
+        <span class="badge bg-danger">0 – 0.2 ppm</span>
+        <span class="badge bg-success ms-1">0.21 – 1.5 ppm</span>
+        <span class="badge bg-warning text-dark ms-1">1.51 + ppm</span>
+      </p>
+
+      {% for s_num, s_info in sistemas.items() %}
+      <h6 class="fw-semibold border-bottom pb-1 mb-2">{{ s_info.nombre }}</h6>
+      <div class="row g-2 mb-3">
+        {% for area in s_info.areas %}
+        <div class="col-md-3 col-6">
+          <label class="form-label small">{{ area }}</label>
+          <select name="rango_s{{ s_num }}_{{ area | replace(' ', '_') }}"
+                  class="form-select form-select-sm">
+            <option value="">— Sin lectura —</option>
+            {% for r in rangos %}
+            <option value="{{ r }}">{{ r }} ppm</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# ── MNT-PR-001-01: Suministro de cloro ──────────────────────────────────── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold bg-primary bg-opacity-10">
+      <i class="bi bi-plus-circle me-1"></i>
+      MNT-PR-001-01-Rev.02 — Registro de suministro de cloro
+    </div>
+    <div class="card-body">
+      <p class="small text-muted mb-3">
+        Pastillas de cloro 1" (90% tricloroisocianúrico): 1 pastilla por cada 1,000 L.
+        Todos los tinacos y aljibes = 1,000 L de capacidad.
+      </p>
+
+      {% if ultimo %}
+      <div class="alert alert-light border py-2 px-3 mb-3 small">
+        <i class="bi bi-clock-history me-1 text-muted"></i>
+        Referencia semana anterior (sem. {{ ultimo.semana }}/{{ ultimo.anio }},
+        {{ ultimo.fecha_registro.strftime('%d/%m/%Y') }}):
+        <span class="fw-semibold ms-1">
+          S1: Alg.1={{ ultimo.s1_algibe1|int if ultimo.s1_algibe1 is not none else '—' }},
+          T1={{ ultimo.s1_tinaco1|int if ultimo.s1_tinaco1 is not none else '—' }} &nbsp;·&nbsp;
+          S2: Alg.2={{ ultimo.s2_algibe2|int if ultimo.s2_algibe2 is not none else '—' }},
+          T2={{ ultimo.s2_tinaco2|int if ultimo.s2_tinaco2 is not none else '—' }},
+          T3={{ ultimo.s2_tinaco3|int if ultimo.s2_tinaco3 is not none else '—' }} &nbsp;·&nbsp;
+          S3: T4={{ ultimo.s3_tinaco4|int if ultimo.s3_tinaco4 is not none else '—' }},
+          T5={{ ultimo.s3_tinaco5|int if ultimo.s3_tinaco5 is not none else '—' }}
+        </span>
+      </div>
+      {% endif %}
+
+      {# Sistema 1 #}
+      <h6 class="fw-semibold">Sistema #1</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-md-3">
+          <label class="form-label small">Algibe 1 — pastillas</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="s1_algibe1" class="form-control" min="0" step="1"
+                   value="{{ ultimo.s1_algibe1|int if ultimo and ultimo.s1_algibe1 is not none else '' }}">
+            <span class="input-group-text">past.</span>
+          </div>
+          {% if ultimo and ultimo.s1_algibe1 is not none %}
+          <div class="form-text text-muted">Semana anterior: {{ ultimo.s1_algibe1|int }} past.</div>
+          {% endif %}
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small">Tinaco 1 — pastillas</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="s1_tinaco1" class="form-control" min="0" step="1"
+                   value="{{ ultimo.s1_tinaco1|int if ultimo and ultimo.s1_tinaco1 is not none else '' }}">
+            <span class="input-group-text">past.</span>
+          </div>
+          {% if ultimo and ultimo.s1_tinaco1 is not none %}
+          <div class="form-text text-muted">Semana anterior: {{ ultimo.s1_tinaco1|int }} past.</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Sistema 2 #}
+      <h6 class="fw-semibold">Sistema #2</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-md-3">
+          <label class="form-label small">Algibe 2 — pastillas</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="s2_algibe2" class="form-control" min="0" step="1"
+                   value="{{ ultimo.s2_algibe2|int if ultimo and ultimo.s2_algibe2 is not none else '' }}">
+            <span class="input-group-text">past.</span>
+          </div>
+          {% if ultimo and ultimo.s2_algibe2 is not none %}
+          <div class="form-text text-muted">Semana anterior: {{ ultimo.s2_algibe2|int }} past.</div>
+          {% endif %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Tinaco 2 — pastillas</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="s2_tinaco2" class="form-control" min="0" step="1"
+                   value="{{ ultimo.s2_tinaco2|int if ultimo and ultimo.s2_tinaco2 is not none else '' }}">
+            <span class="input-group-text">past.</span>
+          </div>
+          {% if ultimo and ultimo.s2_tinaco2 is not none %}
+          <div class="form-text text-muted">Semana anterior: {{ ultimo.s2_tinaco2|int }} past.</div>
+          {% endif %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Tinaco 3 — pastillas</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="s2_tinaco3" class="form-control" min="0" step="1"
+                   value="{{ ultimo.s2_tinaco3|int if ultimo and ultimo.s2_tinaco3 is not none else '' }}">
+            <span class="input-group-text">past.</span>
+          </div>
+          {% if ultimo and ultimo.s2_tinaco3 is not none %}
+          <div class="form-text text-muted">Semana anterior: {{ ultimo.s2_tinaco3|int }} past.</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Sistema 3 #}
+      <h6 class="fw-semibold">Sistema #3 <small class="text-muted fw-normal">(2+ pastillas habitual)</small></h6>
+      <div class="row g-2 mb-3">
+        <div class="col-md-2">
+          <label class="form-label small">Tinaco 4 — pastillas</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="s3_tinaco4" class="form-control" min="0" step="1"
+                   value="{{ ultimo.s3_tinaco4|int if ultimo and ultimo.s3_tinaco4 is not none else '' }}">
+            <span class="input-group-text">past.</span>
+          </div>
+          {% if ultimo and ultimo.s3_tinaco4 is not none %}
+          <div class="form-text text-muted">Semana anterior: {{ ultimo.s3_tinaco4|int }} past.</div>
+          {% endif %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Tinaco 5 — pastillas</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="s3_tinaco5" class="form-control" min="0" step="1"
+                   value="{{ ultimo.s3_tinaco5|int if ultimo and ultimo.s3_tinaco5 is not none else '' }}">
+            <span class="input-group-text">past.</span>
+          </div>
+          {% if ultimo and ultimo.s3_tinaco5 is not none %}
+          <div class="form-text text-muted">Semana anterior: {{ ultimo.s3_tinaco5|int }} past.</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Observaciones #}
+      <div>
+        <label class="form-label small">Observaciones</label>
+        <textarea name="observaciones" class="form-control form-control-sm" rows="2"
+                  placeholder="Observaciones del sistema o incidencias..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2">
+    <a href="{{ url_for('mantenimiento.cloracion_hub') }}" class="btn btn-secondary">Cancelar</a>
+    <button type="submit" id="btnGuardar" class="btn btn-success">
+      <i class="bi bi-save"></i> Guardar registro semanal
+    </button>
+  </div>
+</form>
+
+<script>
+document.getElementById('formCloracion').addEventListener('submit', function() {
+  const btn = document.getElementById('btnGuardar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
+});
+</script>
+{% endblock %}

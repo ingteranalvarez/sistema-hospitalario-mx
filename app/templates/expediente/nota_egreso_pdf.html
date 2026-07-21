@@ -1,0 +1,88 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Nota de Egreso{% endblock %}
+{% block doc_tipo %}Nota de Egreso{% endblock %}
+{% block doc_name_footer %}Nota de Egreso{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>Fecha de egreso:</b> {{ nota.fecha_hora.strftime('%d/%m/%Y  %H:%M') if nota.fecha_hora else '—' }}</td>
+    <td><b>Expediente:</b> {{ expediente.numero }}</td>
+  </tr>
+  <tr>
+    <td><b>Médico tratante:</b> {{ nota.nombre_medico or '—' }}</td>
+    <td><b>Edad:</b> {{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+    <td><b>Sexo:</b> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+  </tr>
+  <tr>
+    <td><b>Motivo de egreso:</b> {{ nota.motivo_egreso or '—' }}</td>
+    <td><b>Tipo de sangre:</b> {{ patient.tipo_sangre or '—' }}</td>
+    <td><b>Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block content %}
+<div class="seccion">
+  <table class="field-table">
+    {% if nota.diagnostico_definitivo %}
+    <tr>
+      <td class="lbl">Diagnóstico definitivo</td>
+      <td style="white-space:pre-wrap;">{{ nota.diagnostico_definitivo }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.resumen_clinico %}
+    <tr>
+      <td class="lbl">Resumen clínico</td>
+      <td style="white-space:pre-wrap;">{{ nota.resumen_clinico }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.condicion_egreso %}
+    <tr>
+      <td class="lbl">Condición al egreso</td>
+      <td>{{ nota.condicion_egreso }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.pronostico %}
+    <tr>
+      <td class="lbl">Pronóstico</td>
+      <td>{{ nota.pronostico }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.problemas_pendientes %}
+    <tr>
+      <td class="lbl">Problemas clínicos pendientes</td>
+      <td style="white-space:pre-wrap;">{{ nota.problemas_pendientes }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.plan_terapeutico %}
+    <tr>
+      <td class="lbl">Plan terapéutico al egreso</td>
+      <td style="white-space:pre-wrap;">{{ nota.plan_terapeutico }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.indicaciones_control %}
+    <tr>
+      <td class="lbl">Indicaciones de vigilancia y control</td>
+      <td style="white-space:pre-wrap;">{{ nota.indicaciones_control }}</td>
+    </tr>
+    {% endif %}
+  </table>
+</div>
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:55%;">&nbsp;</div>
+    <div class="firma-cell" style="width:45%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ nota.nombre_medico or '________________________________' }}</div>
+        <div class="firma-label">Nombre, firma y cédula del médico tratante</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

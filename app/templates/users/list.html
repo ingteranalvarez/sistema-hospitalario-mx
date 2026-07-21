@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Usuarios — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-people-fill me-2" style="color: var(--brand-blue);"></i>Usuarios
+  </h2>
+  <div class="d-flex gap-2 flex-wrap">
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Reporte PDF
+      </button>
+      <ul class="dropdown-menu">
+        <li>
+          <a class="dropdown-item" href="{{ url_for('users.reporte_pdf') }}" target="_blank">
+            Todos los empleados
+          </a>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        {% for rol in roles_lista %}
+        <li>
+          <a class="dropdown-item" href="{{ url_for('users.reporte_pdf', rol=rol.name) }}" target="_blank">
+            {{ rol.name.replace('_', ' ').title() }}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <a href="{{ url_for('users.permisos_roles') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-shield-lock me-1"></i>Permisos de roles
+    </a>
+    <a href="{{ url_for('users.new_user') }}" class="btn btn-brand">
+      <i class="bi bi-person-plus me-1"></i>Nuevo usuario
+    </a>
+  </div>
+</div>
+
+<!-- Búsqueda y filtros -->
+<form method="GET" class="mb-3">
+  <div class="input-group" style="max-width: 400px;">
+    <input type="text" name="q" class="form-control search-input"
+           placeholder="Buscar por nombre, usuario o correo..." value="{{ q }}">
+    {% if rol_filtro %}<input type="hidden" name="rol" value="{{ rol_filtro }}">{% endif %}
+    {% if mostrar_inactivos %}<input type="hidden" name="inactivos" value="1">{% endif %}
+    <button class="btn btn-brand" type="submit"><i class="bi bi-search"></i></button>
+  </div>
+</form>
+
+<div class="mb-4 d-flex gap-2 flex-wrap align-items-center">
+  <span class="text-muted small">Filtrar por rol:</span>
+  <a href="{{ url_for('users.list_users', q=q, inactivos=1 if mostrar_inactivos else None) }}"
+     class="btn btn-sm {{ 'btn-secondary' if not rol_filtro else 'btn-outline-secondary' }}">
+    Todos
+  </a>
+  {% for rol in roles_lista %}
+  <a href="{{ url_for('users.list_users', q=q, rol=rol.id, inactivos=1 if mostrar_inactivos else None) }}"
+     class="btn btn-sm {{ 'btn-brand' if rol_filtro == rol.id else 'btn-outline-secondary' }}">
+    {{ rol.name }}
+  </a>
+  {% endfor %}
+
+  <span class="ms-auto d-flex align-items-center gap-2">
+    {% if mostrar_inactivos %}
+    <span class="badge bg-warning text-dark"><i class="bi bi-eye me-1"></i>Mostrando inactivos</span>
+    <a href="{{ url_for('users.list_users', q=q, rol=rol_filtro) }}" class="btn btn-sm btn-outline-warning">
+      <i class="bi bi-eye-slash me-1"></i>Ocultar inactivos
+    </a>
+    {% else %}
+    <a href="{{ url_for('users.list_users', q=q, rol=rol_filtro, inactivos=1) }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-eye me-1"></i>Mostrar usuarios desactivados
+    </a>
+    {% endif %}
+    {% if q or rol_filtro or mostrar_inactivos %}
+    <a href="{{ url_for('users.list_users') }}" class="btn btn-sm btn-outline-danger">
+      <i class="bi bi-x me-1"></i>Limpiar
+    </a>
+    {% endif %}
+  </span>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center gap-2">
+    <i class="bi bi-list-ul me-2"></i>{{ users | length }} usuario(s)
+    {% if mostrar_inactivos %}
+    <span class="badge bg-warning text-dark ms-1" style="font-size:0.75rem;">
+      incluye {{ users | selectattr('is_active', 'equalto', false) | list | length }} inactivo(s)
+    </span>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th style="width:48px;"></th>
+          <th>Nombre</th>
+          <th>Usuario</th>
+          <th>Correo</th>
+          <th>Rol</th>
+          <th>Último acceso</th>
+          <th>Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr class="{{ 'table-secondary text-muted' if not u.is_active }}">
+          <td>
+            {% if u.foto_filename %}
+            <img src="{{ url_for('users.ver_foto', user_id=u.id) }}"
+                 alt="" class="rounded-circle"
+                 style="width:36px; height:36px; object-fit:cover;">
+            {% else %}
+            <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center"
+                 style="width:36px; height:36px;">
+              <i class="bi bi-person text-white" style="font-size:.9rem;"></i>
+            </div>
+            {% endif %}
+          </td>
+          <td class="fw-semibold">{{ u.nombre_completo }}</td>
+          <td class="font-monospace">{{ u.username }}</td>
+          <td>{{ u.email }}</td>
+          <td>
+            <span class="badge" style="background-color: var(--brand-blue);">
+              {{ u.role.name.replace('_', ' ').title() }}
+            </span>
+          </td>
+          <td class="text-muted small">
+            {{ u.last_login | local_dt if u.last_login else '—' }}
+          </td>
+          <td>
+            {% if u.is_active %}
+              <span class="badge bg-success">Activo</span>
+            {% else %}
+              <span class="badge bg-secondary">Inactivo</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('users.ver_usuario', user_id=u.id) }}"
+               class="btn btn-sm btn-outline-secondary me-1" title="Ver perfil">
+              <i class="bi bi-eye"></i>
+            </a>
+            <a href="{{ url_for('users.edit_user', user_id=u.id) }}"
+               class="btn btn-sm btn-outline-secondary me-1" title="Editar usuario">
+              <i class="bi bi-pencil"></i>
+            </a>
+            {% if u.role and u.role.name != 'admin' %}
+            <a href="{{ url_for('users.permisos_usuario', user_id=u.id) }}"
+               class="btn btn-sm btn-outline-primary me-1" title="Permisos individuales">
+              <i class="bi bi-person-lock"></i>
+            </a>
+            {% endif %}
+            {% if u.id != current_user.id %}
+            <form method="POST" action="{{ url_for('users.toggle_user', user_id=u.id) }}" class="d-inline"
+                  onsubmit="return confirm('¿Confirmas esta acción para el usuario {{ u.username }}?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if u.is_active else 'btn-outline-success' }}">
+                <i class="bi {{ 'bi-person-dash' if u.is_active else 'bi-person-check' }} me-1"></i>
+                {{ 'Desactivar' if u.is_active else 'Activar' }}
+              </button>
+            </form>
+            {% else %}
+            <span class="text-muted small">Tu cuenta</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center text-muted py-4">No se encontraron usuarios.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

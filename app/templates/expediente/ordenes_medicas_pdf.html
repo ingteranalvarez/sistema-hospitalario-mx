@@ -1,0 +1,39 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Órdenes Médicas{% endblock %}
+{% block doc_tipo %}Órdenes Médicas{% endblock %}
+{% block doc_name_footer %}Órdenes Médicas{% endblock %}
+
+{% block extra_styles %}
+.orden-texto { white-space:pre-wrap; line-height:1.6; font-size:9.5pt; }
+.meta-row { font-size:8.5pt; color:#555; margin-bottom:6pt; }
+{% endblock %}
+
+{% block content %}
+{% set ultima = ordenes | sort(attribute='fecha_hora') | last if ordenes else none %}
+{% if ultima %}
+<div class="meta-row">
+  <strong>Fecha:</strong> {{ ultima.fecha_hora.strftime('%d/%m/%Y %H:%M') if ultima.fecha_hora else '—' }}
+  &nbsp;&nbsp; <strong>Médico:</strong> {{ ultima.nombre_medico or '—' }}
+</div>
+<div class="orden-texto">{{ ultima.contenido or '' }}</div>
+{% else %}
+<p style="color:#888; font-size:9pt;">Sin órdenes médicas registradas.</p>
+{% endif %}
+{% endblock %}
+
+{% block firma %}
+{% if ultima is defined and ultima %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:55%;">&nbsp;</div>
+    <div class="firma-cell" style="width:45%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ ultima.nombre_medico or '________________________________' }}</div>
+        <div class="firma-label">Nombre, firma y cédula profesional</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

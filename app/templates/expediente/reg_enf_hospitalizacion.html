@@ -1,0 +1,500 @@
+{% extends "base.html" %}
+{% block title %}Reg. Enf. Hospitalización — {{ expediente.numero }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.sv-input { width:55px; font-size:0.72rem; padding:2px 3px; text-align:center; }
+.liq-input { width:80px; font-size:0.8rem; padding:2px 4px; text-align:right; }
+.med-input { font-size:0.8rem; padding:3px 4px; }
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { padding:0; margin:0; font-family:Arial,sans-serif; font-size:9pt; }
+  body { font-size:9pt; }
+  @page { margin:1cm; size:letter; }
+  .print-area table { border-collapse:collapse; }
+  .print-area td, .print-area th { border:1px solid #000; padding:2px 4px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{# ── Barra acciones ── #}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Expediente</a>
+    <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">
+      <i class="bi bi-clipboard2-heart me-2" style="color:var(--brand-blue);"></i>
+      Registro de Enfermería — Hospitalización
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('expediente.reg_enf_hospitalizacion_pdf', expediente_id=expediente.id) }}"
+       target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"
+       title="Descargar PDF en blanco para llenar a mano">
+      <i class="bi bi-file-earmark-pdf me-1"></i>PDF en blanco
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+  </div>
+</div>
+
+{% if reg %}
+<div class="alert alert-success py-2 no-print">
+  <i class="bi bi-check-circle me-1"></i>
+  Registro guardado · Última actualización: {{ reg.updated_at | local_dt }}
+</div>
+{% else %}
+<div class="alert alert-info py-2 no-print">
+  <i class="bi bi-info-circle me-1"></i>Aún no hay datos. Llena el formulario y guarda.
+</div>
+{% endif %}
+
+{# ════════════════════════ FORMULARIO DIGITAL ════════════════════════ #}
+{% if puede_editar %}
+<form method="POST" id="form-enf-hosp" class="no-print">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="sv_json"     id="sv_json_hidden">
+  <input type="hidden" name="liq_json"    id="liq_json_hidden">
+  <input type="hidden" name="med_json"    id="med_json_hidden">
+  <input type="hidden" name="sondas_json" id="sondas_json_hidden">
+
+  {# Encabezado #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-calendar3 me-2"></i>Datos del registro</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Fecha</label>
+          <input type="text" name="fecha" class="form-control" placeholder="dd/mm/aaaa"
+                 value="{{ reg.fecha or fecha_default if reg else fecha_default }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Habitación</label>
+          <input type="text" name="habitacion" class="form-control"
+                 value="{{ reg.habitacion or '' if reg else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Servicio</label>
+          <input type="text" name="servicio" class="form-control"
+                 value="{{ reg.servicio or '' if reg else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Dieta</label>
+          <input type="text" name="dieta" class="form-control"
+                 value="{{ reg.dieta or '' if reg else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# Signos vitales 24h #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-activity me-2"></i>Signos Vitales (24 horas)</div>
+    <div class="card-body p-2">
+      <div class="table-responsive">
+        {% set horas = ['08','10','12','14','16','18','20','22','24','02','04','06'] %}
+        {% set sv_params = ['FC (lpm)', 'FR (rpm)', 'TA sistólica', 'TA diastólica', 'Temperatura (°C)', 'SpO₂ (%)', 'EVA', 'Glucometría', 'Glasgow', 'Riesgo caídas', 'Braden'] %}
+        <table class="table table-bordered table-sm" id="sv-table">
+          <thead class="table-light">
+            <tr>
+              <th style="width:130px;">Parámetro</th>
+              {% for h in horas %}<th class="text-center" style="width:65px;">{{ h }}h</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for param in sv_params %}
+            <tr>
+              <td class="small fw-semibold">{{ param }}</td>
+              {% for h in horas %}
+              <td><input type="text" class="form-control sv-input sv-cell"
+                         data-param="{{ loop.parent.index0 }}" data-hora="{{ loop.index0 }}"
+                         value=""></td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {# Control de líquidos #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-droplet me-2"></i>Control de Líquidos</div>
+    <div class="card-body">
+      <div class="row g-4">
+        <div class="col-md-6">
+          <h6 class="fw-semibold">Ingresos (mL)</h6>
+          <table class="table table-sm table-bordered">
+            {% for campo, label in [
+              ('via_oral','Vía oral'), ('soluciones_iv','Soluciones I.V.'),
+              ('infusiones','Infusiones'), ('medicamentos','Medicamentos'),
+              ('nutricion','Nutrición parenteral'), ('hemoderivados','Sangre / hemoderivados'),
+              ('otros_ing','Otros'), ('total_ing','TOTAL ingresos')
+            ] %}
+            <tr>
+              <td class="small">{{ label }}</td>
+              <td><input type="text" class="form-control liq-input liq-ing"
+                         data-campo="{{ campo }}" value=""></td>
+            </tr>
+            {% endfor %}
+          </table>
+        </div>
+        <div class="col-md-6">
+          <h6 class="fw-semibold">Egresos (mL)</h6>
+          <table class="table table-sm table-bordered">
+            {% for campo, label in [
+              ('uresis','Uresis'), ('evacuaciones','Evacuaciones'),
+              ('vomito','Vómito'), ('drenes','Drenes'),
+              ('sondas','Sondas'), ('sangrado','Sangrado'),
+              ('perdidas_ins','Pérdidas insensibles'), ('otros_eg','Otros'),
+              ('total_eg','TOTAL egresos'), ('balance','Balance de líquidos')
+            ] %}
+            <tr>
+              <td class="small">{{ label }}</td>
+              <td><input type="text" class="form-control liq-input liq-eg"
+                         data-campo="{{ campo }}" value=""></td>
+            </tr>
+            {% endfor %}
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# Medicamentos #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-capsule me-2"></i>Medicamentos y Soluciones</div>
+    <div class="card-body p-2">
+      <table class="table table-sm table-bordered" id="med-table">
+        <thead class="table-light">
+          <tr>
+            <th>Medicamento</th><th style="width:90px;">Dosis</th><th style="width:70px;">Vía</th>
+            <th style="width:90px;">Frecuencia</th><th style="width:130px;">Horario administrado</th>
+            <th style="width:70px;" class="text-center">Alto riesgo</th>
+            <th style="width:70px;" class="text-center">Doble verif.</th>
+            <th style="width:40px;"></th>
+          </tr>
+        </thead>
+        <tbody id="med-body">
+          {% for i in range(6) %}
+          <tr>
+            <td><input type="text" class="form-control med-input med-med" placeholder="Medicamento"></td>
+            <td><input type="text" class="form-control med-input med-dosis" placeholder="Dosis"></td>
+            <td><input type="text" class="form-control med-input med-via" placeholder="Vía"></td>
+            <td><input type="text" class="form-control med-input med-freq" placeholder="Frec."></td>
+            <td><input type="text" class="form-control med-input med-horario" placeholder="Ej. 08 16 24"></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input med-alto"></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input med-doble"></td>
+            <td></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# Sondas y catéteres #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-bandaid me-2"></i>Sondas y Catéteres</div>
+    <div class="card-body p-2">
+      <table class="table table-sm table-bordered" id="sondas-table">
+        <thead class="table-light">
+          <tr><th>Tipo de catéter / sonda</th><th style="width:90px;">Calibre</th><th style="width:140px;">Ubicación</th><th>Observaciones</th></tr>
+        </thead>
+        <tbody id="sondas-body">
+          {% for i in range(4) %}
+          <tr>
+            <td><input type="text" class="form-control med-input sonda-tipo" placeholder="Tipo"></td>
+            <td><input type="text" class="form-control med-input sonda-calibre"></td>
+            <td><input type="text" class="form-control med-input sonda-ubic"></td>
+            <td><input type="text" class="form-control med-input sonda-obs"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# Estudios y procedimientos #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-file-earmark-medical me-2"></i>Estudios, Cirugías y Procedimientos</div>
+    <div class="card-body">
+      <div class="mb-2">
+        <label class="form-label small fw-semibold">Estudios de laboratorio</label>
+        <input type="text" name="laboratorio" class="form-control"
+               value="{{ reg.laboratorio or '' if reg else '' }}">
+      </div>
+      <div class="mb-2">
+        <label class="form-label small fw-semibold">Estudios de gabinete</label>
+        <input type="text" name="gabinete" class="form-control"
+               value="{{ reg.gabinete or '' if reg else '' }}">
+      </div>
+      <div>
+        <label class="form-label small fw-semibold">Procedimientos</label>
+        <input type="text" name="procedimientos" class="form-control"
+               value="{{ reg.procedimientos or '' if reg else '' }}">
+      </div>
+    </div>
+  </div>
+
+  {# Reporte por turno #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-chat-left-text me-2"></i>Reporte de Enfermería</div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for turno, key in [('Matutino (07–15 h)', 'mat'), ('Vespertino (15–23 h)', 'ves'), ('Nocturno (23–07 h)', 'noc')] %}
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Turno {{ turno }}</label>
+          <textarea name="reporte_{{ key }}" class="form-control" rows="4"
+                    placeholder="Reporte del turno...">{{ (reg['reporte_' ~ key] or '') if reg else '' }}</textarea>
+          <div class="mt-2">
+            <input type="text" name="nombre_enf_{{ key }}" class="form-control form-control-sm mb-1"
+                   placeholder="Nombre enfermera(o)"
+                   value="{{ (reg['nombre_enf_' ~ key] or '') if reg else '' }}">
+            <input type="text" name="cedula_enf_{{ key }}" class="form-control form-control-sm"
+                   placeholder="Cédula"
+                   value="{{ (reg['cedula_enf_' ~ key] or '') if reg else '' }}">
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2 mb-4">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}" class="btn btn-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-success" onclick="serializeAll()">
+      <i class="bi bi-save me-1"></i>Guardar registro
+    </button>
+  </div>
+</form>
+{% else %}
+<div class="alert alert-warning no-print">Solo lectura — no tienes permiso de edición de enfermería.</div>
+{% endif %}
+
+{# ════════════════════════ VISTA IMPRESIÓN ════════════════════════ #}
+<div class="print-area" style="display:none;">
+  <div style="text-align:center; margin-bottom:6pt; padding-bottom:4pt; border-bottom:2px solid #000;">
+    <p style="font-weight:bold; font-size:13pt; margin:0; text-transform:uppercase;">{{ hms_org_name }}</p>
+    <p style="font-size:8pt; margin:0;">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <p style="font-weight:bold; font-size:11pt; text-transform:uppercase; margin:3pt 0 0;">Registro de Enfermería en Hospitalización</p>
+    <p style="font-size:8pt; color:#555; margin:0;">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8.5pt;">
+    <tr>
+      <td style="border:1px solid #000; padding:3px 5px; width:35%;"><b>Nombre:</b> {{ patient.nombre_completo }}</td>
+      <td style="border:1px solid #000; padding:3px 5px; width:20%;"><b>F. Nacimiento:</b> {{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '___________' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px; width:12%;"><b>Edad:</b> {{ patient.edad or '___' }} años</td>
+      <td style="border:1px solid #000; padding:3px 5px; width:8%;"><b>Sexo:</b> {{ 'M' if patient.sexo == 'M' else 'F' if patient.sexo == 'F' else '___' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Habitación:</b> {{ reg.habitacion or '______' if reg else '______' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>Diagnóstico:</b> {{ internamiento.diagnostico_ingreso or '' }}</td>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '___________' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Fecha:</b> {{ reg.fecha or '___________' if reg else '___________' }}</td>
+    </tr>
+    <tr>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>Médico tratante:</b> {{ internamiento.medico.nombre_completo if internamiento.medico else '________________________________' }}</td>
+      <td style="border:1px solid #000; padding:3px 5px;"><b>Servicio:</b> {{ reg.servicio or '' if reg else '' }}</td>
+      <td colspan="2" style="border:1px solid #000; padding:3px 5px;"><b>Dieta:</b> {{ reg.dieta or '' if reg else '' }}</td>
+    </tr>
+  </table>
+
+  {# Signos vitales #}
+  {% set horas_print = ['08','10','12','14','16','18','20','22','24','02','04','06'] %}
+  {% set sv_params_print = ['FC (lpm)', 'FR (rpm)', 'TA sistólica', 'TA diastólica', 'Temperatura (°C)', 'SpO₂ (%)', 'EVA', 'Glucometría', 'Glasgow', 'Riesgo caídas', 'Braden'] %}
+  {% set sv_data = reg.sv if reg else {} %}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Signos Vitales</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:7.5pt;">
+    <tr>
+      <th style="border:1px solid #000; padding:2px 4px; background:#f0f0f0; width:20%;">Parámetro</th>
+      {% for h in horas_print %}<th style="border:1px solid #000; padding:2px; background:#f0f0f0; text-align:center;">{{ h }}h</th>{% endfor %}
+    </tr>
+    {% for i in range(sv_params_print | length) %}
+    <tr style="height:16pt;">
+      <td style="border:1px solid #000; padding:2px 4px;">{{ sv_params_print[i] }}</td>
+      {% set row = sv_data.get(i|string, []) %}
+      {% for j in range(12) %}
+      <td style="border:1px solid #000; padding:2px; text-align:center; font-size:7.5pt;">{{ row[j] if j < row|length else '' }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Control de líquidos #}
+  {% set liq_data = reg.liq if reg else {} %}
+  {% set ing_data = liq_data.get('ingresos', {}) %}
+  {% set eg_data  = liq_data.get('egresos', {}) %}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Control de Líquidos</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8pt;">
+    <tr>
+      <th style="border:1px solid #000; padding:2px 5px; background:#d8e8d8; width:50%; text-align:center;" colspan="2">Ingresos</th>
+      <th style="border:1px solid #000; padding:2px 5px; background:#e8d8d8; width:50%; text-align:center;" colspan="2">Egresos</th>
+    </tr>
+    {% set ing_items = [('via_oral','Vía oral'),('soluciones_iv','Soluciones I.V.'),('infusiones','Infusiones'),('medicamentos','Medicamentos'),('nutricion','Nutrición parenteral'),('hemoderivados','Sangre/hemoderivados'),('otros_ing','Otros'),('total_ing','Total ingresos')] %}
+    {% set eg_items  = [('uresis','Uresis'),('evacuaciones','Evacuaciones'),('vomito','Vómito'),('drenes','Drenes'),('sondas','Sondas'),('sangrado','Sangrado'),('perdidas_ins','Pérdidas insensibles'),('otros_eg','Otros'),('total_eg','Total egresos'),('balance','Balance')] %}
+    {% set max_rows = [ing_items|length, eg_items|length]|max %}
+    {% for i in range(max_rows) %}
+    <tr style="height:15pt;">
+      {% if i < ing_items|length %}
+      {% set campo, label = ing_items[i] %}
+      <td style="border:1px solid #000; padding:2px 5px; width:28%;">{{ label }}</td>
+      <td style="border:1px solid #000; padding:2px; width:22%; text-align:right;">{{ ing_data.get(campo, '') }}</td>
+      {% else %}
+      <td colspan="2" style="border:1px solid #000;"></td>
+      {% endif %}
+      {% if i < eg_items|length %}
+      {% set campo, label = eg_items[i] %}
+      <td style="border:1px solid #000; padding:2px 5px; width:28%;">{{ label }}</td>
+      <td style="border:1px solid #000; padding:2px; width:22%; text-align:right;">{{ eg_data.get(campo, '') }}</td>
+      {% else %}
+      <td colspan="2" style="border:1px solid #000;"></td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+
+  {# Reporte por turno #}
+  {% set turnos_print = [('Matutino (07–15 h)', 'mat'), ('Vespertino (15–23 h)', 'ves'), ('Nocturno (23–07 h)', 'noc')] %}
+  <p style="font-weight:bold; text-transform:uppercase; background:#e8e8e8; padding:3px 6px; margin:4pt 0 0; border:1px solid #000;">Reporte de Enfermería</p>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:4pt; font-size:8pt;">
+    <tr>
+      {% for label, _ in turnos_print %}
+      <th style="border:1px solid #000; padding:3px 5px; background:#fafafa; text-align:center; width:33%;">Turno {{ label }}</th>
+      {% endfor %}
+    </tr>
+    <tr>
+      {% for _, key in turnos_print %}
+      <td style="border:1px solid #000; padding:3px 5px; height:60pt; vertical-align:top; font-size:8pt; white-space:pre-wrap;">{{ (reg['reporte_' ~ key] or '') if reg else '' }}</td>
+      {% endfor %}
+    </tr>
+    <tr>
+      {% for _, key in turnos_print %}
+      <td style="border:1px solid #000; padding:3px 5px; font-size:7.5pt;">
+        Nombre: {{ (reg['nombre_enf_' ~ key] or '________________________') if reg else '________________________' }}<br>
+        Cédula: {{ (reg['cedula_enf_' ~ key] or '____________') if reg else '____________' }}
+      </td>
+      {% endfor %}
+    </tr>
+    <tr>
+      {% for _ in turnos_print %}
+      <td style="border:1px solid #000; padding:2px 5px; height:22pt;"></td>
+      {% endfor %}
+    </tr>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── Datos previos desde el servidor ──────────────────────────────────
+const SV_PREV  = {{ (reg.sv_json if reg else None) | from_json('{}') | tojson }};
+const LIQ_PREV = {{ (reg.liq_json if reg else None) | from_json('{}') | tojson }};
+const MED_PREV = {{ (reg.med_json if reg else None) | from_json('[]') | tojson }};
+const SONDAS_PREV = {{ (reg.sondas_json if reg else None) | from_json('[]') | tojson }};
+
+// ── Poblar signos vitales ─────────────────────────────────────────────
+document.querySelectorAll('.sv-cell').forEach(inp => {
+  const p = inp.dataset.param, h = inp.dataset.hora;
+  const row = SV_PREV[p];
+  if (row && row[h] !== undefined) inp.value = row[h];
+});
+
+// ── Poblar líquidos ───────────────────────────────────────────────────
+const ing = (LIQ_PREV.ingresos || {});
+const eg  = (LIQ_PREV.egresos  || {});
+document.querySelectorAll('.liq-ing').forEach(inp => {
+  const v = ing[inp.dataset.campo];
+  if (v !== undefined) inp.value = v;
+});
+document.querySelectorAll('.liq-eg').forEach(inp => {
+  const v = eg[inp.dataset.campo];
+  if (v !== undefined) inp.value = v;
+});
+
+// ── Poblar medicamentos ───────────────────────────────────────────────
+MED_PREV.forEach((m, i) => {
+  const rows = document.querySelectorAll('#med-body tr');
+  if (!rows[i]) return;
+  rows[i].querySelector('.med-med').value    = m.med    || '';
+  rows[i].querySelector('.med-dosis').value  = m.dosis  || '';
+  rows[i].querySelector('.med-via').value    = m.via    || '';
+  rows[i].querySelector('.med-freq').value   = m.freq   || '';
+  rows[i].querySelector('.med-horario').value = m.horario || '';
+  rows[i].querySelector('.med-alto').checked  = !!m.alto_riesgo;
+  rows[i].querySelector('.med-doble').checked = !!m.doble_verif;
+});
+
+// ── Poblar sondas ─────────────────────────────────────────────────────
+SONDAS_PREV.forEach((s, i) => {
+  const rows = document.querySelectorAll('#sondas-body tr');
+  if (!rows[i]) return;
+  rows[i].querySelector('.sonda-tipo').value   = s.tipo   || '';
+  rows[i].querySelector('.sonda-calibre').value = s.calibre || '';
+  rows[i].querySelector('.sonda-ubic').value   = s.ubic   || '';
+  rows[i].querySelector('.sonda-obs').value    = s.obs    || '';
+});
+
+// ── Serializar antes de enviar ────────────────────────────────────────
+function serializeAll() {
+  // SV
+  const sv = {};
+  document.querySelectorAll('.sv-cell').forEach(inp => {
+    const p = inp.dataset.param, h = parseInt(inp.dataset.hora);
+    if (!sv[p]) sv[p] = Array(12).fill('');
+    sv[p][h] = inp.value.trim();
+  });
+  document.getElementById('sv_json_hidden').value = JSON.stringify(sv);
+
+  // Líquidos
+  const liq = { ingresos: {}, egresos: {} };
+  document.querySelectorAll('.liq-ing').forEach(inp => { liq.ingresos[inp.dataset.campo] = inp.value.trim(); });
+  document.querySelectorAll('.liq-eg').forEach(inp => { liq.egresos[inp.dataset.campo] = inp.value.trim(); });
+  document.getElementById('liq_json_hidden').value = JSON.stringify(liq);
+
+  // Medicamentos
+  const med = [];
+  document.querySelectorAll('#med-body tr').forEach(tr => {
+    const m = {
+      med:      tr.querySelector('.med-med')?.value.trim()    || '',
+      dosis:    tr.querySelector('.med-dosis')?.value.trim()  || '',
+      via:      tr.querySelector('.med-via')?.value.trim()    || '',
+      freq:     tr.querySelector('.med-freq')?.value.trim()   || '',
+      horario:  tr.querySelector('.med-horario')?.value.trim() || '',
+      alto_riesgo: tr.querySelector('.med-alto')?.checked     || false,
+      doble_verif: tr.querySelector('.med-doble')?.checked    || false,
+    };
+    if (m.med) med.push(m);
+  });
+  document.getElementById('med_json_hidden').value = JSON.stringify(med);
+
+  // Sondas
+  const sondas = [];
+  document.querySelectorAll('#sondas-body tr').forEach(tr => {
+    const s = {
+      tipo:    tr.querySelector('.sonda-tipo')?.value.trim()    || '',
+      calibre: tr.querySelector('.sonda-calibre')?.value.trim() || '',
+      ubic:    tr.querySelector('.sonda-ubic')?.value.trim()    || '',
+      obs:     tr.querySelector('.sonda-obs')?.value.trim()     || '',
+    };
+    if (s.tipo) sondas.push(s);
+  });
+  document.getElementById('sondas_json_hidden').value = JSON.stringify(sondas);
+}
+
+// ── Al imprimir, mostrar la vista de impresión ────────────────────────
+window.addEventListener('beforeprint', () => {
+  document.querySelector('.print-area').style.display = 'block';
+  document.getElementById('form-enf-hosp')?.style.setProperty('display','none','important');
+});
+window.addEventListener('afterprint', () => {
+  document.querySelector('.print-area').style.display = 'none';
+  document.getElementById('form-enf-hosp')?.style.removeProperty('display');
+});
+</script>
+{% endblock %}

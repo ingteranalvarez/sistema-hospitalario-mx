@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Solicitudes de medicamento — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-capsule me-2" style="color: var(--brand-blue);"></i>Solicitudes de medicamento
+  </h2>
+</div>
+
+{# Filtros de estado #}
+<div class="mb-4 d-flex gap-2 flex-wrap">
+  {% for est, label, cls in [
+      ('pendiente', 'Pendientes', 'warning'),
+      ('aprobada',  'Aprobadas',  'primary'),
+      ('entregada', 'Entregadas', 'success'),
+      ('rechazada', 'Rechazadas', 'danger'),
+      ('todas',     'Todas',      'secondary'),
+  ] %}
+  <a href="{{ url_for('solicitudes.lista', estado=est) }}"
+     class="btn btn-sm {{ 'btn-' + cls if estado_filtro == est else 'btn-outline-' + cls }}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</div>
+
+{% if grupos %}
+  {# Contar total de solicitudes #}
+  {% set total = namespace(n=0) %}
+  {% for g in grupos %}{% set total.n = total.n + g.solicitudes|length %}{% endfor %}
+  <p class="text-muted mb-3">
+    <i class="bi bi-people me-1"></i>{{ grupos|length }} paciente(s) · {{ total.n }} solicitud(es)
+  </p>
+
+  {% for grupo in grupos %}
+  {% set intern = grupo.internamiento %}
+  {% set items  = grupo.solicitudes %}
+  {% set hay_pendientes = items | selectattr('estado','eq','pendiente') | list %}
+
+  <div class="card mb-4 shadow-sm">
+    {# Header del grupo: paciente + habitación #}
+    <div class="card-header d-flex justify-content-between align-items-center"
+         style="background:#f8f9fa;">
+      <div>
+        <span class="fw-bold fs-6">
+          <i class="bi bi-person me-1 text-primary"></i>{{ intern.patient.nombre_completo }}
+        </span>
+        {% if intern.numero_habitacion %}
+        <span class="badge bg-secondary ms-2">
+          <i class="bi bi-door-open me-1"></i>{{ intern.numero_habitacion }}
+        </span>
+        {% endif %}
+        <span class="text-muted small ms-2">— {{ intern.tipo_display }}</span>
+        {% if intern.medico %}
+        <span class="text-muted small ms-1">· Dr. {{ intern.medico.nombre_completo }}</span>
+        {% endif %}
+      </div>
+      <span class="badge bg-secondary">{{ items|length }} ítem(s)</span>
+    </div>
+
+    {# Lista de ítems #}
+    <ul class="list-group list-group-flush">
+      {% for sol in items %}
+      <li class="list-group-item py-2">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="flex-grow-1">
+            <span class="fw-semibold">{{ sol.medicamento }}</span>
+            <span class="text-muted ms-1">· {{ sol.cantidad }}</span>
+            {% if sol.notas %}
+            <span class="text-muted small ms-2 fst-italic">— {{ sol.notas }}</span>
+            {% endif %}
+            <span class="text-muted small ms-2">
+              por <strong>{{ sol.solicitante.nombre_completo }}</strong>
+              · {{ sol.created_at | local_dt }}
+            </span>
+            {% if sol.respuesta %}
+            <div class="small p-1 rounded bg-light border mt-1">
+              <i class="bi bi-reply me-1 text-muted"></i>
+              <strong>Farmacia:</strong> {{ sol.respuesta }}
+              {% if sol.atendida_por %}· {{ sol.atendida_por.nombre_completo }}{% endif %}
+            </div>
+            {% endif %}
+          </div>
+          <div>
+            {% set badge_map = {'pendiente':'warning text-dark','aprobada':'primary','entregada':'success','rechazada':'danger'} %}
+            <span class="badge bg-{{ badge_map.get(sol.estado,'secondary') }}">
+              {{ sol.estado | title }}
+            </span>
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+
+    {# Panel de respuesta en bloque (solo si hay pendientes) #}
+    {% if hay_pendientes and current_user.has_permission('manage_stock') %}
+    <div class="card-footer bg-white pt-3">
+      <p class="small fw-semibold text-muted mb-2">
+        <i class="bi bi-reply-all me-1"></i>Responder {{ hay_pendientes|length }} ítem(s) pendiente(s) en bloque:
+      </p>
+      <form method="POST"
+            action="{{ url_for('solicitudes.atender_grupo', internamiento_id=intern.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <textarea name="respuesta" class="form-control form-control-sm" rows="1"
+                    placeholder="Nota opcional para enfermería..."></textarea>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <button name="accion" value="entregada" type="submit"
+                  class="btn btn-sm btn-success">
+            <i class="bi bi-check-lg me-1"></i>Entregar todo
+            {% if intern.cuenta and intern.cuenta.estado == 'abierta' %}
+            <span class="badge bg-white text-success ms-1">+ cargo a cuenta</span>
+            {% endif %}
+          </button>
+          <button name="accion" value="aprobada" type="submit"
+                  class="btn btn-sm btn-primary">
+            <i class="bi bi-clock me-1"></i>Aprobar (en proceso)
+          </button>
+          <button name="accion" value="rechazada" type="submit"
+                  class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-x me-1"></i>Rechazar todo
+          </button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+{% else %}
+<div class="card">
+  <div class="card-body text-center text-muted py-5">
+    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+    No hay solicitudes {{ 'pendientes' if estado_filtro == 'pendiente' else '' }}.
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Historial de Mantenimiento{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-clipboard2-check me-2"></i>Historial de mantenimiento</h4>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('mantenimiento.registro_nuevo') }}" class="btn btn-success btn-sm">
+      <i class="bi bi-plus-circle"></i> Nuevo registro
+    </a>
+    <a href="{{ url_for('mantenimiento.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Dashboard
+    </a>
+  </div>
+</div>
+
+{# Filtros #}
+<form method="get" class="row g-2 align-items-end mb-4">
+  <div class="col-md-3">
+    <label class="form-label small">Área</label>
+    <select name="area" class="form-select form-select-sm">
+      <option value="">— Todas —</option>
+      {% for a in areas %}
+      <option value="{{ a.id }}" {{ 'selected' if area_f == a.id }}>{{ a.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small">Tipo</label>
+    <select name="tipo" class="form-select form-select-sm">
+      <option value="">— Todos —</option>
+      <option value="programado"    {{ 'selected' if tipo_f == 'programado' }}>Programado</option>
+      <option value="no_programado" {{ 'selected' if tipo_f == 'no_programado' }}>No programado</option>
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label small">Mes</label>
+    <input type="month" name="mes" class="form-control form-control-sm" value="{{ mes_f or '' }}">
+  </div>
+  <div class="col-md-2">
+    <button type="submit" class="btn btn-primary btn-sm w-100">
+      <i class="bi bi-funnel"></i> Filtrar
+    </button>
+  </div>
+  <div class="col-md-2">
+    <a href="{{ url_for('mantenimiento.registros') }}" class="btn btn-outline-secondary btn-sm w-100">
+      <i class="bi bi-x-circle"></i> Limpiar
+    </a>
+  </div>
+</form>
+
+{% if area_f or tipo_f or mes_f %}
+<div class="alert alert-info small py-2 mb-2 d-flex align-items-center gap-2">
+  <i class="bi bi-funnel-fill"></i>
+  <span>Filtros activos:
+    {% if area_f %}<strong>Área</strong>{% endif %}
+    {% if tipo_f %} · <strong>{{ 'Programado' if tipo_f == 'programado' else 'No programado' }}</strong>{% endif %}
+    {% if mes_f %} · <strong>{{ mes_f }}</strong>{% endif %}
+  </span>
+  <a href="{{ url_for('mantenimiento.registros') }}" class="ms-auto btn btn-sm btn-outline-secondary py-0">
+    <i class="bi bi-x"></i> Limpiar filtros
+  </a>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Fecha</th><th>Área / Referencia</th><th>Plan</th>
+            <th>Tipo</th><th>Estado</th><th>Fotos</th><th>Realizado por</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in registros %}
+          <tr>
+            <td class="text-nowrap">{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+            <td>{{ r.area_nombre }}</td>
+            <td class="text-muted small">{{ r.plan.nombre if r.plan else '—' }}</td>
+            <td>
+              {% if r.tipo == 'programado' %}
+              <span class="badge bg-primary">Programado</span>
+              {% else %}
+              <span class="badge bg-secondary">No programado</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.estado == 'completado' %}
+              <span class="badge bg-success">Completado</span>
+              {% else %}
+              <span class="badge bg-warning text-dark">Con observaciones</span>
+              {% endif %}
+            </td>
+            <td>{{ r.fotos.count() }}</td>
+            <td class="small">{{ r.realizado_por.nombre_completo if r.realizado_por else '—' }}</td>
+            <td>
+              <a href="{{ url_for('mantenimiento.registro_detalle', registro_id=r.id) }}"
+                 class="btn btn-outline-primary btn-sm py-0 px-1">
+                <i class="bi bi-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="text-center text-muted py-4">
+              Sin registros con los filtros aplicados.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% if registros %}
+  <div class="card-footer text-muted small">{{ registros|length }} registro(s)</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: Arial, sans-serif; font-size: 10pt; margin: 0; color: #222; }
+  @page { size: letter; margin: 18mm 15mm 18mm 15mm; }
+  .header-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; border-bottom: 2px solid #1a5276; padding-bottom: 6px; }
+  h1 { font-size: 13pt; margin: 0; text-align: center; }
+  .section { border: 1px solid #bbb; border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; }
+  .section-title { font-weight: bold; font-size: 10pt; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 8px; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .info-item { font-size: 9.5pt; }
+  .info-label { color: #555; font-size: 8.5pt; }
+  .obs-box { background: #f9f9f9; border: 1px solid #ddd; border-radius: 3px; padding: 8px; min-height: 40px; font-size: 9.5pt; white-space: pre-wrap; }
+  .badge-conforme { background: #1a7a2e; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 9pt; }
+  .badge-ajustado { background: #d4860a; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 9pt; }
+  .badge-noconf { background: #c0392b; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 9pt; }
+  .signatures { display: flex; gap: 20px; margin-top: 10px; }
+  .sig-box { flex: 1; border: 1px solid #bbb; border-radius: 4px; padding: 10px; min-height: 55px; text-align: center; font-size: 9pt; }
+  .sig-box .sig-name { font-weight: bold; font-size: 9.5pt; margin-top: 4px; }
+  .sig-box .sig-role { color: #666; font-size: 8.5pt; }
+  .sig-img { max-height: 34pt; max-width: 120pt; display: block; margin: 2px auto 4px auto; }
+  .sig-pending { color: #666; font-size: 8pt; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<table class="header-table">
+  <tr>
+    <td style="width:130px; font-size:9pt;"><strong>{{ hms_org_name|upper }}</strong></td>
+    <td style="text-align:center;">
+      <h1>REGISTRO DE CALIBRACIÓN DE EQUIPOS</h1>
+    </td>
+    <td style="width:130px;text-align:right;font-size:8.5pt;">
+      Cód: MNT-CAL-001<br>Rev: 01<br>Fecha: {{ reg.fecha.strftime('%d/%m/%Y') }}
+    </td>
+  </tr>
+</table>
+
+<div class="section">
+  <div class="section-title">Datos del equipo y calibración</div>
+  <div class="info-grid">
+    <div class="info-item"><span class="info-label">Equipo:</span><br><strong>{{ reg.equipo or '—' }}</strong></div>
+    <div class="info-item"><span class="info-label">Número de serie:</span><br>{{ reg.numero_serie or '—' }}</div>
+    <div class="info-item"><span class="info-label">Empresa calibradora:</span><br>{{ reg.empresa or '—' }}</div>
+    <div class="info-item"><span class="info-label">No. de certificado:</span><br>{{ reg.certificado_num or '—' }}</div>
+    <div class="info-item"><span class="info-label">Fecha de calibración:</span><br>{{ reg.fecha.strftime('%d/%m/%Y') }}</div>
+    <div class="info-item"><span class="info-label">Próxima calibración:</span><br>{{ reg.proxima_cal.strftime('%d/%m/%Y') if reg.proxima_cal else '—' }}</div>
+    <div class="info-item"><span class="info-label">Resultado:</span><br>
+      {% if reg.resultado == 'conforme' %}<span class="badge-conforme">Conforme</span>
+      {% elif reg.resultado == 'ajustado' %}<span class="badge-ajustado">Ajustado</span>
+      {% elif reg.resultado == 'no_conforme' %}<span class="badge-noconf">No conforme</span>
+      {% else %}—{% endif %}
+    </div>
+    <div class="info-item"><span class="info-label">Registrado por:</span><br>{{ reg.realizado_por.nombre_completo if reg.realizado_por else '—' }}</div>
+  </div>
+</div>
+
+{% if reg.observaciones %}
+<div class="section">
+  <div class="section-title">Observaciones</div>
+  <div class="obs-box">{{ reg.observaciones }}</div>
+</div>
+{% endif %}
+
+<div class="section" style="margin-top:14px;">
+  <div class="section-title">Firma de validación</div>
+  <div class="signatures">
+    <div class="sig-box">
+      {% if reg.realizado_por and reg.realizado_por.firma_imagen %}
+      <img class="sig-img" src="{{ firma_src(reg.realizado_por.firma_imagen) }}">
+      {% endif %}
+      <div style="margin-top:30px;border-top:1px solid #999; padding-top:6px;"></div>
+      <div class="sig-name">{{ reg.realizado_por.nombre_completo if reg.realizado_por else 'Responsable' }}</div>
+      <div class="sig-role">Registrado por</div>
+      {% if reg.realizado_por and not reg.realizado_por.firma_imagen %}<div class="sig-pending">Firma no registrada</div>{% endif %}
+    </div>
+    <div class="sig-box">
+      {% if reg.aprobado_jefe and reg.aprobador_jefe %}
+      {% if reg.aprobador_jefe.firma_imagen %}<img class="sig-img" src="{{ firma_src(reg.aprobador_jefe.firma_imagen) }}">{% endif %}
+      <div style="text-align:center;color:#1a7a2e;font-size:9pt;margin-top:4px;">✓ APROBADO</div>
+      <div style="margin-top:18px;border-top:1px solid #999; padding-top:6px;"></div>
+      <div class="sig-name">{{ reg.aprobador_jefe.nombre_completo }}</div>
+      {% if not reg.aprobador_jefe.firma_imagen %}<div class="sig-pending">Firma no registrada</div>{% endif %}
+      {% else %}
+      <div style="margin-top:30px;border-top:1px solid #999; padding-top:6px;"></div>
+      <div class="sig-pending">Pendiente de aprobación</div>
+      {% endif %}
+      <div class="sig-role">Jefe de Mantenimiento</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

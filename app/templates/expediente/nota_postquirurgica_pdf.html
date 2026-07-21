@@ -1,0 +1,153 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Nota Post-Quirúrgica{% endblock %}
+{% block doc_tipo %}Nota Post-Quirúrgica{% endblock %}
+{% block doc_name_footer %}Nota Post-Quirúrgica{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+    <td><b>Expediente:</b> {{ expediente.numero }}</td>
+  </tr>
+  <tr>
+    <td><b>Cirujano:</b> {{ nota.nombre_medico or '—' }}</td>
+    <td><b>Anestesiólogo:</b> {{ nota.nombre_anestesiologo or '—' }}</td>
+    <td><b>Duración:</b> {{ nota.duracion or '—' }}</td>
+  </tr>
+  <tr>
+    <td><b>Diagnóstico post-op:</b> {{ nota.diagnostico_postop or '—' }}</td>
+    <td><b>Tipo de sangre:</b> {{ patient.tipo_sangre or '—' }}</td>
+    <td><b>Sangrado:</b> {{ nota.sangrado_estimado or '—' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block content %}
+<div class="seccion">
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Instrumentista</td>
+      <td class="val-half">{{ nota.nombre_instrumentista or '—' }}</td>
+      <td class="lbl-half">Ayudante</td>
+      <td class="val-half">{{ nota.nombre_ayudante or '—' }}</td>
+    </tr>
+    {% if nota.nombre_circulante %}
+    <tr>
+      <td class="lbl-half">Circulante</td>
+      <td class="val-half" colspan="3">{{ nota.nombre_circulante }}</td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td class="lbl">Diagnóstico pre-op</td>
+      <td colspan="3">{{ nota.diagnostico_preop or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Operación planeada</td>
+      <td colspan="3">{{ nota.operacion_realizada or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Operación realizada</td>
+      <td colspan="3">{{ nota.operacion_realizada or '—' }}</td>
+    </tr>
+    {% if nota.tecnica_quirurgica %}
+    <tr>
+      <td class="lbl">Descripción de la técnica quirúrgica</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.tecnica_quirurgica }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.hallazgos %}
+    <tr>
+      <td class="lbl">Hallazgos transoperatorios</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.hallazgos }}</td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td class="lbl-half">Sangrado estimado</td>
+      <td class="val-half">{{ nota.sangrado_estimado or '—' }}</td>
+      <td class="lbl-half">Diuresis</td>
+      <td class="val-half">{{ nota.diuresis or '—' }}</td>
+    </tr>
+    {% if nota.fluidos_administrados %}
+    <tr>
+      <td class="lbl">Fluidos administrados</td>
+      <td colspan="3">{{ nota.fluidos_administrados }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.transfusiones %}
+    <tr>
+      <td class="lbl">Transfusiones</td>
+      <td colspan="3">{{ nota.transfusiones }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.reporte_gasas %}
+    <tr>
+      <td class="lbl">Gasas, compresas e instrumental</td>
+      <td colspan="3">{{ nota.reporte_gasas }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.incidentes_accidentes %}
+    <tr>
+      <td class="lbl">Incidentes y accidentes</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.incidentes_accidentes }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.servicios_aux_transop %}
+    <tr>
+      <td class="lbl">Servicios auxiliares de diagnóstico transoperatorio</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.servicios_aux_transop }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.complicaciones %}
+    <tr>
+      <td class="lbl">Complicaciones</td>
+      <td colspan="3">{{ nota.complicaciones }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.muestra_biopsica %}
+    <tr>
+      <td class="lbl">Piezas y biopsias quirúrgicas</td>
+      <td colspan="3">{{ nota.muestra_biopsica }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.estado_postquirurgico %}
+    <tr>
+      <td class="lbl">Estado post-quirúrgico inmediato</td>
+      <td colspan="3">{{ nota.estado_postquirurgico }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.plan_postquirurgico %}
+    <tr>
+      <td class="lbl">Plan de manejo post-operatorio inmediato</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.plan_postquirurgico }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.pronostico %}
+    <tr>
+      <td class="lbl">Pronóstico</td>
+      <td colspan="3">{{ nota.pronostico }}</td>
+    </tr>
+    {% endif %}
+  </table>
+</div>
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:50%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ nota.nombre_anestesiologo or '________________________________' }}</div>
+        <div class="firma-label">Anestesiólogo — Nombre, firma y cédula</div>
+      </div>
+    </div>
+    <div class="firma-cell" style="width:50%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ nota.nombre_medico or '________________________________' }}</div>
+        <div class="firma-label">Cirujano responsable — Nombre, firma y cédula</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

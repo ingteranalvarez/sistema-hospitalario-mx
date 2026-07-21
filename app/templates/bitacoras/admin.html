@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Administrar Bitácoras — {{ hms_org_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .btn-dia { font-size: 0.72rem; padding: 2px 6px; line-height: 1.4; }
+  .btn-dia.active { background-color: var(--brand-blue); border-color: var(--brand-blue); color:#fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-sliders me-2" style="color: var(--brand-blue);"></i>Administrar Bitácoras
+  </h2>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('bitacoras.panel') }}" class="btn btn-outline-danger btn-sm">
+      <i class="bi bi-exclamation-triangle me-1"></i>Panel de control
+    </a>
+    <a href="{{ url_for('bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Mis bitácoras
+    </a>
+  </div>
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start mb-4">
+  <i class="bi bi-info-circle-fill mt-1"></i>
+  <div>Asigna bitácoras a usuarios y configura los días de responsabilidad. Los cambios aplican de inmediato.</div>
+</div>
+
+{% set areas = bitacoras | map(attribute='area') | unique | list %}
+{% for area in areas %}
+<h5 class="text-uppercase fw-bold mt-4 mb-3" style="color: var(--brand-gray); font-size: 0.85rem; letter-spacing: 0.06em;">
+  <i class="bi bi-building-fill me-1" style="color: var(--brand-blue);"></i>{{ area.replace('_',' ').title() }}
+</h5>
+
+{% for b in bitacoras if b.area == area %}
+<div class="card mb-2">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <h6 class="fw-bold mb-0" style="color: var(--brand-gray);">{{ b.nombre }}</h6>
+        <small class="text-muted">{{ b.clave }} · {{ b.tipo }}{% if b.doble_firma %} · doble firma{% endif %}</small>
+      </div>
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <!-- Selector de frecuencia -->
+        <select class="form-select form-select-sm freq-select" style="width:120px;"
+                data-bitacora="{{ b.id }}" title="Frecuencia">
+          <option value="diaria"  {% if b.frecuencia == 'diaria'  %}selected{% endif %}>Diaria</option>
+          <option value="semanal" {% if b.frecuencia == 'semanal' %}selected{% endif %}>Semanal</option>
+          <option value="mensual" {% if b.frecuencia == 'mensual' %}selected{% endif %}>Mensual</option>
+          <option value="evento"  {% if b.frecuencia == 'evento'  %}selected{% endif %}>Por evento</option>
+        </select>
+        <button class="btn btn-outline-primary btn-sm" type="button"
+                data-bs-toggle="collapse" data-bs-target="#b{{ b.id }}">
+          <i class="bi bi-people me-1"></i>Usuarios
+        </button>
+      </div>
+    </div>
+
+    <!-- Usuarios asignados (badges) -->
+    <div id="asig-list-{{ b.id }}" class="mt-2">
+      {% set asig = asignaciones.get(b.id, []) %}
+      {% if asig %}
+        {% for u in usuarios if u.id in asig %}
+        <span class="badge bg-primary me-1 mb-1" id="badge-{{ b.id }}-{{ u.id }}">
+          {{ u.nombre_completo }}
+        </span>
+        {% endfor %}
+      {% else %}
+        <span class="text-muted small" id="no-asig-{{ b.id }}">Sin asignaciones</span>
+      {% endif %}
+    </div>
+
+    <!-- Collapse: lista de usuarios con toggle + días -->
+    <div class="collapse mt-3" id="b{{ b.id }}">
+      <!-- Filtro de usuarios -->
+      <div class="d-flex gap-2 mb-2">
+        <input type="text" class="form-control form-control-sm user-filter-search"
+               placeholder="Buscar usuario..." data-bitacora="{{ b.id }}">
+        <select class="form-select form-select-sm user-filter-role" style="width:160px;" data-bitacora="{{ b.id }}">
+          <option value="">Todos los roles</option>
+          {% set roles_vistos = [] %}
+          {% for u in usuarios %}
+            {% if u.role.name not in roles_vistos %}
+              {% set _ = roles_vistos.append(u.role.name) %}
+              <option value="{{ u.role.name }}">{{ u.role.name.replace('_',' ') | title }}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      <div class="border rounded p-2 user-list" id="user-list-{{ b.id }}" style="max-height:320px; overflow-y:auto;">
+        {% for u in usuarios %}
+        {% set is_asig = u.id in asignaciones.get(b.id, []) %}
+        {% set dias_user = dias_asig.get((b.id, u.id), []) %}
+        <div class="py-2 border-bottom user-row"
+             data-nombre="{{ u.nombre_completo | lower }}"
+             data-role="{{ u.role.name }}">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span>{{ u.nombre_completo }}
+              <small class="text-muted">({{ u.role.name.replace('_',' ').title() }})</small>
+            </span>
+            <button
+              class="btn btn-sm {{ 'btn-primary' if is_asig else 'btn-outline-secondary' }} toggle-asig"
+              data-bitacora="{{ b.id }}"
+              data-user="{{ u.id }}"
+              data-assigned="{{ 'true' if is_asig else 'false' }}"
+              title="{{ 'Quitar asignación' if is_asig else 'Asignar' }}">
+              <i class="bi {{ 'bi-person-dash' if is_asig else 'bi-person-plus' }}"></i>
+            </button>
+          </div>
+          <!-- Días (solo visible si está asignado) -->
+          <div class="dias-row d-flex gap-1 flex-wrap align-items-center {% if not is_asig %}d-none{% endif %}"
+               id="dias-row-{{ b.id }}-{{ u.id }}">
+            {% for d_num, d_label in [('0','L'),('1','M'),('2','Mi'),('3','J'),('4','V'),('5','S'),('6','D')] %}
+            <button class="btn btn-outline-secondary btn-dia dia-btn {% if d_num in dias_user %}active{% endif %}"
+                    data-bitacora="{{ b.id }}" data-user="{{ u.id }}" data-dia="{{ d_num }}">
+              {{ d_label }}
+            </button>
+            {% endfor %}
+            <small class="text-muted ms-1 dias-label" id="dias-label-{{ b.id }}-{{ u.id }}">
+              {{ 'Todos los días' if not dias_user else '' }}
+            </small>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="text-muted small mt-1 mb-0 no-results-msg d-none" id="no-results-{{ b.id }}">
+        Sin resultados.
+      </p>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+/* ── Toggle asignación ── */
+document.querySelectorAll('.toggle-asig').forEach(btn => {
+  btn.addEventListener('click', async function () {
+    const bitacoraId = this.dataset.bitacora;
+    const userId     = this.dataset.user;
+    this.disabled = true;
+    try {
+      const res = await fetch(`/bitacoras/admin/${bitacoraId}/toggle-user/${userId}`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) { alert('Error al cambiar asignación.'); return; }
+      const data = await res.json();
+
+      const isNowAssigned = data.assigned;
+      this.dataset.assigned = isNowAssigned ? 'true' : 'false';
+
+      if (isNowAssigned) {
+        this.className = 'btn btn-sm btn-primary toggle-asig';
+        this.querySelector('i').className = 'bi bi-person-dash';
+        this.title = 'Quitar asignación';
+      } else {
+        this.className = 'btn btn-sm btn-outline-secondary toggle-asig';
+        this.querySelector('i').className = 'bi bi-person-plus';
+        this.title = 'Asignar';
+      }
+
+      // Mostrar/ocultar fila de días
+      const diasRow = document.getElementById(`dias-row-${bitacoraId}-${userId}`);
+      if (diasRow) diasRow.classList.toggle('d-none', !isNowAssigned);
+
+      // Badges en la card
+      const listEl    = document.getElementById(`asig-list-${bitacoraId}`);
+      const noAsigEl  = document.getElementById(`no-asig-${bitacoraId}`);
+      const badgeId   = `badge-${bitacoraId}-${userId}`;
+      let   badgeEl   = document.getElementById(badgeId);
+
+      if (isNowAssigned) {
+        if (noAsigEl) noAsigEl.remove();
+        if (!badgeEl) {
+          badgeEl = document.createElement('span');
+          badgeEl.id = badgeId;
+          badgeEl.className = 'badge bg-primary me-1 mb-1';
+          badgeEl.textContent = data.user_name;
+          listEl.appendChild(badgeEl);
+        }
+      } else {
+        if (badgeEl) badgeEl.remove();
+        if (listEl.querySelectorAll('.badge').length === 0) {
+          const span = document.createElement('span');
+          span.id = `no-asig-${bitacoraId}`;
+          span.className = 'text-muted small';
+          span.textContent = 'Sin asignaciones';
+          listEl.appendChild(span);
+        }
+      }
+    } catch (e) {
+      alert('Error de conexión.');
+    } finally {
+      this.disabled = false;
+    }
+  });
+});
+
+/* ── Toggle día ── */
+document.querySelectorAll('.dia-btn').forEach(btn => {
+  btn.addEventListener('click', async function () {
+    const bitacoraId = this.dataset.bitacora;
+    const userId     = this.dataset.user;
+
+    // Actualizar UI inmediatamente
+    this.classList.toggle('active');
+
+    // Recopilar días activos para este par bitacora-user
+    const diasRow = document.getElementById(`dias-row-${bitacoraId}-${userId}`);
+    const activeDias = [...diasRow.querySelectorAll('.dia-btn.active')].map(b => b.dataset.dia);
+
+    const labelEl = document.getElementById(`dias-label-${bitacoraId}-${userId}`);
+    if (labelEl) labelEl.textContent = activeDias.length === 0 ? 'Todos los días' : '';
+
+    try {
+      await fetch(`/bitacoras/admin/${bitacoraId}/asignacion/${userId}/dias`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dias: activeDias }),
+      });
+    } catch (e) {
+      console.error('Error guardando días', e);
+    }
+  });
+});
+
+/* ── Filtro de usuarios ── */
+function filtrarUsuarios(bitacoraId) {
+  var search = (document.querySelector(`.user-filter-search[data-bitacora="${bitacoraId}"]`).value || '').toLowerCase();
+  var role   = (document.querySelector(`.user-filter-role[data-bitacora="${bitacoraId}"]`).value || '');
+  var rows   = document.querySelectorAll(`#user-list-${bitacoraId} .user-row`);
+  var visible = 0;
+  rows.forEach(function(row) {
+    var matchName = !search || row.dataset.nombre.includes(search);
+    var matchRole = !role   || row.dataset.role === role;
+    var show = matchName && matchRole;
+    row.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  var noRes = document.getElementById(`no-results-${bitacoraId}`);
+  if (noRes) noRes.classList.toggle('d-none', visible > 0);
+}
+
+document.querySelectorAll('.user-filter-search').forEach(function(input) {
+  input.addEventListener('input', function() { filtrarUsuarios(this.dataset.bitacora); });
+});
+document.querySelectorAll('.user-filter-role').forEach(function(sel) {
+  sel.addEventListener('change', function() { filtrarUsuarios(this.dataset.bitacora); });
+});
+
+/* ── Cambiar frecuencia ── */
+document.querySelectorAll('.freq-select').forEach(sel => {
+  sel.addEventListener('change', async function () {
+    const bitacoraId = this.dataset.bitacora;
+    try {
+      const res = await fetch(`/bitacoras/admin/${bitacoraId}/frecuencia`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ frecuencia: this.value }),
+      });
+      if (!res.ok) { alert('Error al cambiar frecuencia.'); }
+    } catch (e) {
+      alert('Error de conexión.');
+    }
+  });
+});
+</script>
+{% endblock %}

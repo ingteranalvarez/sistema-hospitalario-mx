@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: letter; margin: 12mm 12mm 12mm 12mm; }
+  body { font-family: Arial, sans-serif; font-size: 9pt; color: #111; margin: 0; }
+
+  /* Encabezado tipo formato controlado */
+  .head { width: 100%; border-collapse: collapse; border: 1.2px solid #000; margin-bottom: 8px; }
+  .head td { border: 1px solid #000; padding: 2px 6px; vertical-align: middle; }
+  .head .logo { width: 120px; text-align: center; }
+  .head .logo img { max-height: 38px; max-width: 112px; }
+  .head .ctr { text-align: center; }
+  .head .ctr .area { font-weight: bold; font-size: 9.5pt; }
+  .head .ctr .sub  { font-size: 8pt; }
+  .head .meta { width: 110px; font-size: 7.5pt; }
+  .head .meta .lbl { color: #333; }
+
+  h1.title { text-align: center; font-size: 14pt; margin: 6px 0 8px; }
+  .fecha { font-size: 9.5pt; margin: 0 0 8px; }
+
+  .cols { width: 100%; border-collapse: collapse; }
+  .cols > tr > td { vertical-align: top; padding: 0; }
+  .ref h2 { font-size: 11pt; margin: 0 0 2px; }
+  .ref div { font-size: 9pt; }
+
+  .periodo { border-collapse: collapse; float: right; }
+  .periodo td, .periodo th { border: 1px solid #000; padding: 2px 10px; font-size: 8.5pt; text-align: center; }
+  .periodo .hd { font-style: italic; font-weight: bold; background: #fff; }
+  .periodo .rowlbl { font-weight: bold; }
+
+  h2.graf { font-size: 11pt; margin: 10px 0 2px; }
+  .graf-desc { font-size: 9pt; margin: 0 0 4px; }
+  .chart { width: 100%; text-align: center; margin: 2px 0 6px; }
+  .chart svg { max-width: 100%; height: auto; }
+
+  .legal p { font-size: 7.5pt; font-style: italic; color: #222; margin: 2px 0; line-height: 1.15; }
+
+  .acciones { font-size: 9pt; margin: 8px 0 2px; }
+  .box-line { border-bottom: 1px solid #333; height: 14px; margin: 6px 4px 0; }
+  .accion-txt { font-size: 9pt; white-space: pre-wrap; min-height: 14px; padding: 2px 2px 0; }
+
+  .firmas { width: 100%; border-collapse: collapse; margin-top: 26px; }
+  .firmas td { width: 33.33%; text-align: center; vertical-align: bottom; padding: 0 8px; }
+  .firma-nombre { font-size: 8pt; min-height: 12px; }
+  .firma-img { max-height: 30pt; max-width: 90%; display: block; margin: 0 auto 1pt auto; }
+  .firma-line { border-top: 1px solid #000; margin-top: 2px; padding-top: 3px; }
+  .firma-rol { font-size: 8.5pt; }
+  .firma-sub { font-size: 7.5pt; color: #444; }
+</style>
+</head>
+<body>
+
+{# ── Encabezado ── #}
+<table class="head">
+  <tr>
+    <td class="logo" rowspan="2">
+      <img src="{{ hms_logo_pdf_url }}" alt="{{ hms_org_name }}">
+    </td>
+    <td class="ctr"><span class="area">{{ reg.area_titulo }}</span></td>
+    <td class="meta"><span class="lbl">Clave:</span><br>{{ reg.clave_doc or 'TBD' }}</td>
+  </tr>
+  <tr>
+    <td class="ctr"><span class="sub">{{ reg.doc_subtitulo }}</span></td>
+    <td class="meta"><span class="lbl">Página</span><br><strong>1 de 1</strong></td>
+  </tr>
+</table>
+
+<h1 class="title">{{ reg.doc_titulo }}</h1>
+
+<p class="fecha">Fecha realización de reporte: {{ reg.fecha.strftime('%d/%m/%Y') if reg.fecha else '—' }}</p>
+
+{# ── Referencias + Datos del periodo ── #}
+<table class="cols">
+  <tr>
+    <td class="ref" style="width:55%;">
+      <h2>Referencias y datos.</h2>
+      {% if reg.tiene_humedad %}
+        <div>Temperatura: {{ reg.ref_temp or '—' }}</div>
+        <div>Humedad: {{ reg.ref_humedad or '—' }}</div>
+      {% else %}
+        {% set eq = reg.equipo_tipo or '' %}
+        {% if 'refri' in eq or reg.area_titulo == 'COCINA' %}
+        <div>Temperatura Refrigerador: {{ reg.ref_temp or '—' }}</div>
+        {% elif eq == 'rpbi' %}
+        <div>Temperatura Congelador: {{ reg.ref_temp or '—' }}</div>
+        {% else %}
+        <div>Temperatura: {{ reg.ref_temp or '—' }}</div>
+        {% endif %}
+      {% endif %}
+    </td>
+    <td style="width:45%;">
+      <table class="periodo">
+        {% if reg.tiene_humedad %}
+        <tr><td class="hd">Datos del periodo</td><td class="hd">Humedad</td><td class="hd">Temperatura</td></tr>
+        <tr><td class="rowlbl">Promedio:</td>
+            <td>{{ '%.1f'|format(reg.hum_avg) ~ '%' if reg.hum_avg is not none else '—' }}</td>
+            <td>{{ '%.1f'|format(reg.temp_avg) ~ '°C' if reg.temp_avg is not none else '—' }}</td></tr>
+        <tr><td class="rowlbl">Máximo:</td>
+            <td>{{ '%.1f'|format(reg.hum_max) ~ '%' if reg.hum_max is not none else '—' }}</td>
+            <td>{{ '%.1f'|format(reg.temp_max) ~ '°C' if reg.temp_max is not none else '—' }}</td></tr>
+        <tr><td class="rowlbl">Mínimo:</td>
+            <td>{{ '%.1f'|format(reg.hum_min) ~ '%' if reg.hum_min is not none else '—' }}</td>
+            <td>{{ '%.1f'|format(reg.temp_min) ~ '°C' if reg.temp_min is not none else '—' }}</td></tr>
+        {% else %}
+        <tr><td class="hd">Datos del periodo</td><td class="hd">Temperatura</td></tr>
+        <tr><td class="rowlbl">Promedio:</td>
+            <td>{{ '%.1f'|format(reg.temp_avg) ~ ' °C' if reg.temp_avg is not none else '—' }}</td></tr>
+        <tr><td class="rowlbl">Máximo:</td>
+            <td>{{ '%.1f'|format(reg.temp_max) ~ ' °C' if reg.temp_max is not none else '—' }}</td></tr>
+        <tr><td class="rowlbl">Mínimo:</td>
+            <td>{{ '%.1f'|format(reg.temp_min) ~ ' °C' if reg.temp_min is not none else '—' }}</td></tr>
+        {% endif %}
+      </table>
+    </td>
+  </tr>
+</table>
+
+{# ── Gráfica ── #}
+<h2 class="graf">Grafica</h2>
+<p class="graf-desc">
+  Comportamiento de la {{ 'Temperatura y Humedad' if reg.tiene_humedad else 'Temperatura' }}
+  durante el mes de <strong>{{ reg.nombre_mes }}</strong> del <strong>{{ reg.anio }}</strong>
+  {{ reg.descripcion_grafica }}.
+</p>
+<div class="chart">
+  {% if reg.grafica_svg %}{{ reg.grafica_svg | safe }}{% else %}
+    <span style="font-size:8pt;color:#888;">Sin gráfica (no se adjuntó archivo del termómetro).</span>
+  {% endif %}
+</div>
+
+{# ── Texto legal fijo ── #}
+<div class="legal">
+  <p>El reporte electrónico se puede consultar la ruta: 00Documentos Internos\00 Registro temperaturas y humedad almacén.</p>
+  <p>En caso de que la temperatura o humedad hayan presentado un desvío termo-higrométrico considerable se deberá realizar un resumen de las acciones que se tomarán durante este mes para controlar/corregir el desvío que deberá ser aprobado por el responsable sanitario.</p>
+  <p>Si no existe un desvío termo-higrométrico considerable el reporte se firma por quien lo realizó y se firma a modo de autorizado por el auxiliar sanitario y/o por el responsable sanitario.</p>
+</div>
+
+{# ── Acciones control/correctivas ── #}
+<p class="acciones">
+  Acciones control/correctivas: &nbsp; Aplica:
+  Sí {{ '☒' if reg.accion_correctiva else '☐' }} &nbsp;
+  No {{ '☒' if reg.accion_correctiva is sameas false else '☐' }}
+  <span style="font-size:8pt;font-style:italic;">En caso de que sí aplique escribir resumen de acciones según lo indicado.</span>
+</p>
+{% if reg.accion_correctiva and reg.accion_descripcion %}
+  <div class="accion-txt">{{ reg.accion_descripcion }}</div>
+{% endif %}
+{% if reg.observaciones %}
+  <div class="accion-txt">{{ reg.observaciones }}</div>
+{% endif %}
+<div class="box-line"></div>
+<div class="box-line"></div>
+
+{# ── Firmas ──
+   Realizó = quien creó el reporte (creador autenticado): firma embebida auto.
+   Responsable Sanitario = se embebe cuando el RS aprueba desde su cuenta.
+   3er firmante: si el rol es "Auxiliar Sanitario" (refri/farmacia/RPBI) lo firma
+   el mismo que realizó (el sanitario es el creador) → embebida auto; si es otro
+   rol operativo (p.ej. "Jefe de Cocina") sale de la aprobación de jefe. Esto
+   respeta la separación de funciones (nadie aprueba su propio registro como RS;
+   ver _registrar_aprobacion). Sin firma/sin aprobación queda línea en blanco. #}
+<table class="firmas">
+  <tr>
+    <td>
+      {% if reg.realizado_por and reg.realizado_por.firma_imagen %}
+        <img class="firma-img" src="{{ firma_src(reg.realizado_por.firma_imagen) }}">
+      {% endif %}
+      <div class="firma-nombre">{{ reg.firma_realizo_nombre or (reg.realizado_por.nombre_completo if reg.realizado_por else '') }}</div>
+      <div class="firma-line firma-rol">Quién realizó el reporte.</div>
+      <div class="firma-sub">Nombre completo y firma.</div>
+    </td>
+    <td>
+      {% if reg.aprobado_rs and reg.aprobador_rs and reg.aprobador_rs.firma_imagen %}
+        <img class="firma-img" src="{{ firma_src(reg.aprobador_rs.firma_imagen) }}">
+      {% endif %}
+      <div class="firma-nombre">{{ reg.firma_rs_nombre or (reg.aprobador_rs.nombre_completo if (reg.aprobado_rs and reg.aprobador_rs) else '') }}</div>
+      <div class="firma-line firma-rol">Responsable Sanitario.</div>
+      <div class="firma-sub">Nombre completo y firma.</div>
+    </td>
+    <td>
+      {% set _aux = (reg.firma_tercero_rol or 'Auxiliar Sanitario.').lower().startswith('auxiliar') %}
+      {% if _aux and reg.realizado_por and reg.realizado_por.firma_imagen %}
+        {# Auxiliar Sanitario = lo firma quien realizó el reporte (el sanitario es el creador) #}
+        <img class="firma-img" src="{{ firma_src(reg.realizado_por.firma_imagen) }}">
+      {% elif not _aux and reg.aprobado_jefe and reg.aprobador_jefe and reg.aprobador_jefe.firma_imagen %}
+        {# 3er firmante operativo (p.ej. Jefe de Cocina) = sale de su aprobación #}
+        <img class="firma-img" src="{{ firma_src(reg.aprobador_jefe.firma_imagen) }}">
+      {% endif %}
+      <div class="firma-nombre">{{ reg.firma_tercero_nombre or (reg.realizado_por.nombre_completo if (_aux and reg.realizado_por) else (reg.aprobador_jefe.nombre_completo if (reg.aprobado_jefe and reg.aprobador_jefe) else '')) }}</div>
+      <div class="firma-line firma-rol">{{ reg.firma_tercero_rol or 'Auxiliar Sanitario.' }}</div>
+      <div class="firma-sub">Nombre completo y firma.</div>
+    </td>
+  </tr>
+</table>
+
+</body>
+</html>

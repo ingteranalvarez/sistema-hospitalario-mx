@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>MNT-PR-001-02 — Cloro Residual Libre {{ nombre_mes }} {{ anio }}</title>
+  <style>
+    @page {
+      size: letter landscape;
+      margin: 1cm 1.5cm 2cm 1.5cm;
+      @bottom-left {
+        content: "MNT-PR-001-02-Rev.01  ·  Procedimiento MNT-PR-001-00-Rev.03";
+        font-family: Arial, sans-serif; font-size: 6.5pt; color: #888;
+      }
+      @bottom-right {
+        content: "{{ hms_org_name }}  ·  Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 6.5pt; color: #888;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #1a1a1a; }
+
+    .header { border-bottom: 2px solid #1a3a6b; padding-bottom: 5pt; margin-bottom: 8pt;
+              display: flex; justify-content: space-between; align-items: flex-end; }
+    .header-left .code { font-size: 7pt; color: #1a3a6b; font-weight: bold; }
+    .header-left h1 { font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 2pt 0 1pt; }
+    .header-left .sub { font-size: 7pt; color: #555; }
+    .header-right { text-align: right; font-size: 8pt; }
+    .header-right .mes { font-size: 13pt; font-weight: bold; color: #1a3a6b; }
+
+    .leyenda { font-size: 7pt; margin-bottom: 6pt; }
+    .rango { display: inline-block; padding: 1pt 4pt; border-radius: 2pt; font-weight: bold; margin-right: 5pt; }
+    .rango-bajo   { background: #ffe0e0; color: #c00; border: 1px solid #f99; }
+    .rango-normal { background: #d4f0d4; color: #1a6b1a; border: 1px solid #7c7; }
+    .rango-alto   { background: #fff3cd; color: #7a5c00; border: 1px solid #fd7; }
+
+    h3.sistema { font-size: 8.5pt; font-weight: bold; text-transform: uppercase; color: #1a3a6b;
+                 background: #f0f4fb; border-left: 3pt solid #1a3a6b;
+                 padding: 3pt 6pt; margin: 8pt 0 3pt; }
+
+    table { width: 100%; border-collapse: collapse; margin-bottom: 4pt; }
+    thead th { background: #1a3a6b; color: #fff; font-size: 7.5pt; padding: 3pt 5pt;
+               text-align: center; border: 1px solid #1a3a6b; }
+    thead th.left { text-align: left; }
+    tbody td { border: 1px solid #ccc; padding: 3pt 5pt; font-size: 8pt;
+               text-align: center; vertical-align: middle; }
+    tbody td.area { font-weight: bold; text-align: left; color: #333; width: 22%; }
+    tbody tr:nth-child(even) { background: #f7f9ff; }
+
+    .bajo   { background: #ffe0e0; color: #c00; font-weight: bold; font-size: 7pt; }
+    .normal { background: #d4f0d4; color: #1a6b1a; font-weight: bold; font-size: 7pt; }
+    .alto   { background: #fff3cd; color: #7a5c00; font-weight: bold; font-size: 7pt; }
+    .nd     { color: #bbb; font-size: 7pt; }
+
+    .firma-block { margin-top: 16pt; display: flex; justify-content: space-around; }
+    .firma-celda { text-align: center; width: 32%; }
+    .firma-linea { border-top: 1px solid #333; padding-top: 3pt; margin-top: 22pt; }
+    .firma-nombre { font-size: 8pt; font-weight: bold; }
+    .firma-label { font-size: 7pt; color: #666; margin-top: 1pt; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="code">MNT-PR-001-02-Rev.01  |  Control de Cloración de Agua</div>
+    <h1>Registro de cloro residual libre</h1>
+    <div class="sub">{{ hms_org_name }} — {{ hms_org_legal_name }} — Guadalajara, Jalisco</div>
+  </div>
+  <div class="header-right">
+    <div class="mes">{{ nombre_mes }} {{ anio }}</div>
+    <div style="font-size:7.5pt; color:#555;">{{ registros|length }} semana{{ 's' if registros|length != 1 }} registrada{{ 's' if registros|length != 1 }}</div>
+  </div>
+</div>
+
+<div class="leyenda">
+  <strong>Rangos cloro residual libre (NOM-201-SSA1):</strong>
+  <span class="rango rango-bajo">0 – 0.2 ppm</span> Bajo — requiere cloración inmediata &nbsp;
+  <span class="rango rango-normal">0.21 – 1.5 ppm</span> Normal — nivel óptimo &nbsp;
+  <span class="rango rango-alto">1.51 + ppm</span> Alto — verificar fuente
+</div>
+
+{% for s_num, s_info in sistemas.items() %}
+{% set s_key = 's' ~ s_num %}
+
+<h3 class="sistema">{{ s_info.nombre }}
+  <span style="font-weight:normal; font-size:7.5pt; color:#555;">
+    — {{ s_info.aljibes | join(', ') }}{% if s_info.aljibes and s_info.tinacos %}, {% endif %}{{ s_info.tinacos | join(', ') }}
+  </span>
+</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th class="left">Área de toma</th>
+      {% for r in registros %}
+      <th>Sem. {{ r.semana }}<br><span style="font-size:6.5pt; font-weight:normal;">{{ r.fecha_registro.strftime('%d/%m') }}</span></th>
+      {% endfor %}
+      {% for i in range(registros|length, 5) %}
+      <th style="background:#e8ecf5; color:#aaa;">Sem. —</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for area in s_info.areas %}
+    <tr>
+      <td class="area">{{ area }}</td>
+      {% for r in registros %}
+      {% set lect = r.lecturas %}
+      {% set s_lecturas = lect.get(s_key, []) %}
+      {% set lectura = s_lecturas | selectattr('area', 'eq', area) | list | first %}
+      {% if lectura %}
+        {% if lectura.rango == '0 – 0.2' %}
+        <td class="bajo">{{ lectura.rango }}</td>
+        {% elif lectura.rango == '0.21 – 1.5' %}
+        <td class="normal">{{ lectura.rango }}</td>
+        {% else %}
+        <td class="alto">{{ lectura.rango }}</td>
+        {% endif %}
+      {% else %}
+        <td class="nd">—</td>
+      {% endif %}
+      {% endfor %}
+      {% for i in range(registros|length, 5) %}
+      <td class="nd"></td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+
+<div class="firma-block">
+  <div class="firma-celda">
+    <div class="firma-linea">
+      <div class="firma-nombre">
+        {% set ultimo = registros[-1] if registros else None %}
+        {{ ultimo.realizado_por.nombre_completo if ultimo and ultimo.realizado_por else '' }}
+      </div>
+      <div class="firma-label">Nombre y firma — Responsable de cloración</div>
+    </div>
+  </div>
+  <div class="firma-celda">
+    <div class="firma-linea">
+      <div class="firma-nombre">{{ rs_mes.nombre_completo if rs_mes else '' }}</div>
+      <div class="firma-label">Nombre y firma — Responsable Sanitario</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

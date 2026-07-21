@@ -1,0 +1,290 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Historia Clínica{% endblock %}
+{% block doc_tipo %}Historia Clínica{% endblock %}
+{% block doc_name_footer %}Historia Clínica{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+    <td><b>Expediente:</b> {{ expediente.numero }}</td>
+  </tr>
+  <tr>
+    <td><b>Médico:</b> {{ (hc.nombre_medico if hc and hc.nombre_medico) or '—' }}</td>
+    <td><b>Edad:</b> {{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+    <td><b>Sexo:</b> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+  </tr>
+  <tr>
+    <td><b>Diagnóstico:</b> {{ internamiento.diagnostico_ingreso or '—' }}</td>
+    <td><b>Tipo de sangre:</b> {{ patient.tipo_sangre or '—' }}</td>
+    <td><b>Habitación:</b> {{ internamiento.habitacion or '—' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block extra_styles %}
+.hc-check { font-size:8.5pt; }
+.hc-check span { display:inline-block; margin-right:10pt; }
+.presente { color:#1a3a6b; font-weight:bold; }
+
+/* Compresión historia clínica */
+@page { margin: 0.9cm 1.6cm 1.6cm 1.6cm; }
+body { font-size: 9pt; line-height: 1.35; }
+.seccion { margin-bottom: 6pt; }
+.seccion h4 { font-size: 8pt; margin-bottom: 3pt; padding-bottom: 1pt; }
+.field-table { font-size: 8.5pt; margin-bottom: 4pt; }
+.field-table td { padding: 2pt 4pt; }
+.field-table .lbl, .field-table .lbl-half { font-size: 7.5pt; }
+.patient-table { margin-bottom: 6pt; font-size: 8pt; }
+.patient-table td { padding: 2pt 4pt; }
+.doc-header { margin-bottom: 6pt; padding-bottom: 5pt; }
+{% endblock %}
+
+{% block content %}
+{% if not hc %}
+<p style="color:#888;">Historia clínica no registrada.</p>
+{% else %}
+
+{# Identificación adicional #}
+<div class="seccion">
+  <h4>Datos de identificación</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Fecha de nacimiento</td><td class="val-half">{{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td class="lbl-half">Lugar de origen</td><td class="val-half">{{ patient.lugar_nacimiento or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Ocupación</td><td class="val-half">{{ hc.ocupacion or '—' }}</td>
+      <td class="lbl-half">Escolaridad</td><td class="val-half">{{ hc.escolaridad or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Estado civil</td><td class="val-half">{{ hc.estado_civil or '—' }}</td>
+      <td class="lbl-half">Religión</td><td class="val-half">{{ hc.religion or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Domicilio</td><td class="val-half">{{ patient.direccion or '—' }}</td>
+      <td class="lbl-half">Teléfono</td><td class="val-half">{{ patient.telefono or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Familiar responsable</td>
+      <td class="val-half">{{ hc.familiar_responsable_nombre or '—' }}</td>
+      <td class="lbl-half">Tel. familiar</td>
+      <td class="val-half">{{ hc.familiar_responsable_telefono or '—' }}</td>
+    </tr>
+  </table>
+</div>
+
+{% if hc.motivo_consulta %}
+<div class="seccion">
+  <h4>Motivo de consulta</h4>
+  <p style="white-space:pre-wrap; font-size:9.5pt;">{{ hc.motivo_consulta }}</p>
+</div>
+{% endif %}
+
+{% if hc.evolucion_padecimiento %}
+<div class="seccion">
+  <h4>Evolución del padecimiento actual</h4>
+  <p style="white-space:pre-wrap; font-size:9.5pt;">{{ hc.evolucion_padecimiento }}</p>
+</div>
+{% endif %}
+
+{# AHF #}
+{% set ahf_campos = [
+  ('ahf_diabetes','Diabetes'),('ahf_hipertension','Hipertensión'),
+  ('ahf_cancer','Cáncer'),('ahf_renal','Enf. renal'),
+  ('ahf_cardiovascular','Cardiovascular'),('ahf_genetico','Genéticas'),('ahf_otros','Otros')
+] %}
+{% set ahf_presentes = ahf_campos | selectattr('0', 'in', hc.__dict__) | list %}
+<div class="seccion">
+  <h4>Antecedentes Heredofamiliares (AHF)</h4>
+  <table class="field-table">
+  {% for campo, etiqueta in ahf_campos %}
+    {% set val = hc[campo] if hc[campo] is defined else None %}
+    {% if val %}
+    <tr><td class="lbl" style="width:25%;">{{ etiqueta }}</td><td>{{ val if val is string else 'Sí' }}</td></tr>
+    {% endif %}
+  {% endfor %}
+  {% if not hc.ahf_diabetes and not hc.ahf_hipertension and not hc.ahf_cancer and not hc.ahf_renal and not hc.ahf_cardiovascular and not hc.ahf_genetico and not hc.ahf_otros %}
+  <tr><td colspan="2" style="color:#777;">Sin antecedentes heredofamiliares de importancia referidos.</td></tr>
+  {% endif %}
+  </table>
+</div>
+
+{# APP #}
+<div class="seccion">
+  <h4>Antecedentes Personales Patológicos (APP)</h4>
+  <table class="field-table">
+    {% for campo, etiqueta in [
+      ('app_alergias','Alergias'),('app_medicamentos','Medicamentos'),
+      ('app_enfermedades','Enfermedades crónicas'),('app_quirurgicos','Cirugías previas'),
+      ('app_traumaticos','Traumatismos'),('app_hospitalizaciones','Hospitalizaciones'),
+      ('app_transfusiones','Transfusiones'),('app_tabaquismo','Tabaquismo'),
+      ('app_alcoholismo','Alcoholismo'),('app_toxicomanias','Toxicomanías'),
+      ('app_enf_infancia','Enf. de la infancia')
+    ] %}
+    {% if hc[campo] %}
+    <tr><td class="lbl" style="width:25%;">{{ etiqueta }}</td><td style="white-space:pre-wrap;">{{ hc[campo] }}</td></tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+</div>
+
+{# ANP #}
+<div class="seccion">
+  <h4>Antecedentes No Patológicos (ANP)</h4>
+  <table class="field-table">
+    {% for campo, etiqueta in [
+      ('anp_actividad_fisica','Actividad física'),('anp_alimentacion','Alimentación'),
+      ('anp_hogar','Tipo de vivienda'),('anp_animales','Contacto con animales'),
+      ('anp_inmunizaciones','Inmunizaciones'),('anp_grupo_sanguineo','Grupo sanguíneo verificado'),
+      ('anp_protesis','Prótesis / implantes')
+    ] %}
+    {% if hc[campo] %}
+    <tr><td class="lbl" style="width:25%;">{{ etiqueta }}</td><td>{{ hc[campo] }}</td></tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+</div>
+
+{# AGO (si aplica) #}
+{% if patient.sexo == 'F' and (hc.ago_menarca or hc.ago_gestas) %}
+<div class="seccion">
+  <h4>Antecedentes Gineco-Obstétricos (AGO)</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Menarca</td><td class="val-half">{{ hc.ago_menarca or '—' }}</td>
+      <td class="lbl-half">Ritmo</td><td class="val-half">{{ hc.ago_ritmo or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">FUM</td><td class="val-half">{{ hc.ago_fum or '—' }}</td>
+      <td class="lbl-half">IVSA</td><td class="val-half">{{ hc.ago_ivsa or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Gestas</td><td class="val-half">{{ hc.ago_gestas or '0' }}</td>
+      <td class="lbl-half">Partos / Ces. / Ab.</td>
+      <td class="val-half">{{ hc.ago_partos or '0' }} / {{ hc.ago_cesareas or '0' }} / {{ hc.ago_abortos or '0' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Fecha último parto</td><td class="val-half">{{ hc.ago_ultimo_parto or '—' }}</td>
+      <td class="lbl-half">N° parejas sexuales</td><td class="val-half">{{ hc.ago_num_parejas or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Última citología (PAP)</td><td class="val-half">{{ hc.ago_ultima_citologia or '—' }}</td>
+      <td class="lbl-half">Resultado</td><td class="val-half">{{ hc.ago_resultado_citologia or '—' }}</td>
+    </tr>
+    {% if hc.ago_planificacion %}
+    <tr><td class="lbl" colspan="1">Planificación familiar</td><td colspan="3">{{ hc.ago_planificacion }}</td></tr>
+    {% endif %}
+    {% if hc.ago_complicaciones %}
+    <tr><td class="lbl" colspan="1">Complicaciones</td><td colspan="3">{{ hc.ago_complicaciones }}</td></tr>
+    {% endif %}
+  </table>
+</div>
+{% endif %}
+
+{# IAS #}
+{% set ias_tiene = hc.ias_respiratorio_cardiovascular or hc.ias_digestivo or hc.ias_endocrino or hc.ias_musculo_esqueletico or hc.ias_genito_urinario or hc.ias_hematopoyetico or hc.ias_piel or hc.ias_neurologico %}
+{% if ias_tiene %}
+<div class="seccion">
+  <h4>Interrogatorio por Aparatos y Sistemas (IAS)</h4>
+  <table class="field-table">
+    {% for campo, etiqueta in [
+      ('ias_respiratorio_cardiovascular','Respiratorio / Cardiovascular'),
+      ('ias_digestivo','Digestivo'),('ias_endocrino','Endocrino'),
+      ('ias_musculo_esqueletico','Músculo-esquelético'),('ias_genito_urinario','Génito-urinario'),
+      ('ias_hematopoyetico','Hematopoyético'),('ias_piel','Piel y anexos'),('ias_neurologico','Neurológico')
+    ] %}
+    {% if hc[campo] %}
+    <tr><td class="lbl" style="width:30%;">{{ etiqueta }}</td><td style="white-space:pre-wrap;">{{ hc[campo] }}</td></tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{# Exploración física #}
+{% set ef_tiene = hc.ef_ta or hc.ef_fc or hc.ef_talla or hc.ef_habitus_exterior %}
+{% if ef_tiene %}
+<div class="seccion">
+  <h4>Exploración Física</h4>
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">T.A.</td><td class="val-half">{{ hc.ef_ta or '—' }}</td>
+      <td class="lbl-half">F.C.</td><td class="val-half">{{ hc.ef_fc or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">F.R.</td><td class="val-half">{{ hc.ef_fr or '—' }}</td>
+      <td class="lbl-half">Temperatura</td><td class="val-half">{{ hc.ef_temperatura or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl-half">Peso</td><td class="val-half">{{ hc.ef_peso or '—' }}</td>
+      <td class="lbl-half">Talla</td><td class="val-half">{{ hc.ef_talla or '—' }}</td>
+    </tr>
+    {% for campo, etiqueta in [
+      ('ef_habitus_exterior','Hábitus exterior'),('ef_piel','Piel y tegumentos'),
+      ('ef_cabeza_cuello','Cabeza y cuello'),('ef_torax','Tórax'),
+      ('ef_abdomen','Abdomen'),('ef_genitales','Genitales'),
+      ('ef_extremidades','Extremidades'),('ef_sistema_nervioso','Sistema nervioso')
+    ] %}
+    {% if hc[campo] %}
+    <tr><td class="lbl">{{ etiqueta }}</td><td colspan="3" style="white-space:pre-wrap;">{{ hc[campo] }}</td></tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if hc.examenes_previos %}
+<div class="seccion">
+  <h4>Exámenes de laboratorio y gabinete previos</h4>
+  <p style="white-space:pre-wrap; font-size:9.5pt;">{{ hc.examenes_previos }}</p>
+</div>
+{% endif %}
+
+{# Diagnóstico y plan #}
+{% set dx_tiene = hc.diagnosticos or hc.plan_estudio or hc.plan_manejo or hc.pronostico %}
+{% if dx_tiene %}
+<div class="seccion">
+  <h4>Diagnóstico y plan</h4>
+  <table class="field-table">
+    {% if hc.diagnosticos %}
+    <tr><td class="lbl">Diagnóstico(s)</td><td style="white-space:pre-wrap;">{{ hc.diagnosticos }}</td></tr>
+    {% endif %}
+    {% if hc.plan_estudio %}
+    <tr><td class="lbl">Plan de estudio</td><td style="white-space:pre-wrap;">{{ hc.plan_estudio }}</td></tr>
+    {% endif %}
+    {% if hc.plan_manejo %}
+    <tr><td class="lbl">Plan de manejo</td><td style="white-space:pre-wrap;">{{ hc.plan_manejo }}</td></tr>
+    {% endif %}
+    {% if hc.pronostico %}
+    <tr><td class="lbl">Pronóstico</td><td>{{ hc.pronostico }}</td></tr>
+    {% endif %}
+  </table>
+</div>
+{% endif %}
+
+{% if hc.observaciones %}
+<div class="seccion">
+  <h4>Observaciones</h4>
+  <p style="white-space:pre-wrap; font-size:9.5pt;">{{ hc.observaciones }}</p>
+</div>
+{% endif %}
+
+{% endif %}{# end if hc #}
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:55%;">&nbsp;</div>
+    <div class="firma-cell" style="width:45%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ (hc.nombre_medico if hc and hc.nombre_medico) or '________________________________' }}</div>
+        <div class="firma-label">Nombre, firma y cédula del médico</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

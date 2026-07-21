@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>MNT-PR-001-01 — Registro de Suministro de Cloro</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1.2cm 2cm 2.5cm 2cm;
+      @bottom-left {
+        content: "MNT-PR-001-01-Rev.02  ·  Procedimiento MNT-PR-001-00-Rev.03";
+        font-family: Arial, sans-serif; font-size: 7pt; color: #888;
+      }
+      @bottom-right {
+        content: "{{ hms_org_name }}  ·  Pág. " counter(page) " de " counter(pages);
+        font-family: Arial, sans-serif; font-size: 7pt; color: #888;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #1a1a1a; line-height: 1.5; }
+
+    .header { border-bottom: 2px solid #1a3a6b; padding-bottom: 8pt; margin-bottom: 12pt; }
+    .header-code { font-size: 8pt; color: #1a3a6b; font-weight: bold; letter-spacing: 0.5pt; }
+    .header h1 { font-size: 13pt; font-weight: bold; text-transform: uppercase; margin: 3pt 0 1pt; }
+    .header .sub { font-size: 8pt; color: #555; }
+
+    .meta-box { background: #f0f4fb; border: 1px solid #c8d8f0; border-radius: 3pt;
+                padding: 6pt 10pt; margin-bottom: 12pt; font-size: 9pt; }
+    .meta-box strong { color: #1a3a6b; }
+
+    h3.sistema { font-size: 10pt; font-weight: bold; text-transform: uppercase;
+                 color: #1a3a6b; border-bottom: 1px solid #c8d8f0;
+                 padding-bottom: 3pt; margin: 12pt 0 6pt; }
+
+    table.contenedores { width: 100%; border-collapse: collapse; margin-bottom: 6pt; }
+    table.contenedores th { background: #1a3a6b; color: #fff; font-size: 8.5pt;
+                             padding: 4pt 7pt; text-align: left; }
+    table.contenedores td { border: 1px solid #ddd; padding: 5pt 7pt; font-size: 9.5pt; }
+    table.contenedores td.tipo { font-weight: bold; color: #333; }
+    table.contenedores td.cant { font-size: 11pt; font-weight: bold; text-align: center;
+                                  color: #1a3a6b; width: 25%; }
+    .nota-pastilla { font-size: 7.5pt; color: #888; font-style: italic; }
+
+    .obs-box { border: 1px solid #ddd; border-radius: 3pt; padding: 6pt 8pt;
+               font-size: 9pt; white-space: pre-wrap; min-height: 30pt; margin-top: 8pt; }
+
+    .firma-block { margin-top: 35pt; }
+    .firma-fila { display: table; width: 100%; }
+    .firma-celda { display: table-cell; text-align: center; padding: 0 15pt; }
+    .firma-linea { border-top: 1px solid #333; padding-top: 3pt; margin-top: 30pt; }
+    .firma-nombre { font-size: 9pt; font-weight: bold; }
+    .firma-label { font-size: 7.5pt; color: #666; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-code">MNT-PR-001-01-Rev.02  |  Control de Cloración de Agua — {{ hms_org_name }}</div>
+  <h1>Registro de suministro de cloro</h1>
+  <div class="sub">{{ hms_org_name }} — {{ hms_org_legal_name }} — Guadalajara, Jalisco</div>
+</div>
+
+<div class="meta-box">
+  <strong>Fecha:</strong> {{ reg.fecha_registro.strftime('%d/%m/%Y') }}
+  &nbsp;&nbsp;
+  <strong>Semana:</strong> {{ reg.semana }}/{{ reg.anio }}
+  &nbsp;&nbsp;
+  <strong>Realizado por:</strong> {{ reg.realizado_por.nombre_completo if reg.realizado_por else '—' }}
+</div>
+
+<p style="font-size:8.5pt; color:#555; margin-bottom:6pt;">
+  <em>Pastillas de cloro 1" (90% tricloroisocianúrico): 1 pastilla por cada 1,000 L.
+  Todos los tinacos y aljibes tienen capacidad de 1,000 L.</em>
+</p>
+
+{# Sistema 1 #}
+<h3 class="sistema">Sistema #1</h3>
+<table class="contenedores">
+  <thead>
+    <tr><th>Contenedor</th><th>Tipo de dosificación</th><th style="text-align:center;">Cantidad</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="tipo">Algibe 1 <span class="nota-pastilla">(1,000 L)</span></td>
+      <td>Pastillas de cloro 1"</td>
+      <td class="cant">{{ (reg.s1_algibe1 | int) ~ ' past.' if reg.s1_algibe1 is not none else '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' }}</td>
+    </tr>
+    <tr>
+      <td class="tipo">Tinaco 1 <span class="nota-pastilla">(1,000 L)</span></td>
+      <td>Pastillas de cloro 1"</td>
+      <td class="cant">{{ (reg.s1_tinaco1 | int) ~ ' past.' if reg.s1_tinaco1 is not none else '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' }}</td>
+    </tr>
+  </tbody>
+</table>
+
+{# Sistema 2 #}
+<h3 class="sistema">Sistema #2</h3>
+<table class="contenedores">
+  <thead>
+    <tr><th>Contenedor</th><th>Tipo de dosificación</th><th style="text-align:center;">Cantidad</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="tipo">Algibe 2 <span class="nota-pastilla">(1,000 L)</span></td>
+      <td>Pastillas de cloro 1"</td>
+      <td class="cant">{{ (reg.s2_algibe2 | int) ~ ' past.' if reg.s2_algibe2 is not none else '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' }}</td>
+    </tr>
+    <tr>
+      <td class="tipo">Tinaco 2 <span class="nota-pastilla">(1,000 L)</span></td>
+      <td>Pastillas de cloro 1"</td>
+      <td class="cant">{{ (reg.s2_tinaco2 | int) ~ ' past.' if reg.s2_tinaco2 is not none else '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' }}</td>
+    </tr>
+    <tr>
+      <td class="tipo">Tinaco 3 <span class="nota-pastilla">(1,000 L)</span></td>
+      <td>Pastillas de cloro 1"</td>
+      <td class="cant">{{ (reg.s2_tinaco3 | int) ~ ' past.' if reg.s2_tinaco3 is not none else '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' }}</td>
+    </tr>
+  </tbody>
+</table>
+
+{# Sistema 3 #}
+<h3 class="sistema">Sistema #3 <span style="font-size:8pt; font-weight:normal; color:#888;">(dosis habitual: 2+ pastillas por tinaco)</span></h3>
+<table class="contenedores">
+  <thead>
+    <tr><th>Contenedor</th><th>Tipo de dosificación</th><th style="text-align:center;">Cantidad</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="tipo">Tinaco 4 <span class="nota-pastilla">(1,000 L)</span></td>
+      <td>Pastillas de cloro 1"</td>
+      <td class="cant">{{ (reg.s3_tinaco4 | int) ~ ' past.' if reg.s3_tinaco4 is not none else '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' }}</td>
+    </tr>
+    <tr>
+      <td class="tipo">Tinaco 5 <span class="nota-pastilla">(1,000 L)</span></td>
+      <td>Pastillas de cloro 1"</td>
+      <td class="cant">{{ (reg.s3_tinaco5 | int) ~ ' past.' if reg.s3_tinaco5 is not none else '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' }}</td>
+    </tr>
+  </tbody>
+</table>
+
+{% if reg.observaciones %}
+<div style="margin-top:8pt; font-size:8.5pt; font-weight:bold; text-transform:uppercase; color:#444;">
+  Observaciones
+</div>
+<div class="obs-box">{{ reg.observaciones }}</div>
+{% endif %}
+
+{# Aprobación #}
+{% if reg.aprobado_mensual %}
+<div style="margin-top:10pt; font-size:8pt; color:#1a3a6b; border:1px solid #c8d8f0; border-radius:3pt; padding:5pt 8pt;">
+  ✓ Aprobado el {{ reg.aprobacion_fecha.strftime('%d/%m/%Y') if reg.aprobacion_fecha else '—' }}
+  por <strong>{{ reg.aprobador_jefe.nombre_completo if reg.aprobador_jefe else '—' }}</strong> (Jefe Mantenimiento)
+  y <strong>{{ reg.aprobador_rs.nombre_completo if reg.aprobador_rs else '—' }}</strong> (Responsable Sanitario)
+</div>
+{% endif %}
+
+{# Firmas #}
+<div class="firma-block">
+  <div class="firma-fila">
+    <div class="firma-celda" style="width:30%;"></div>
+    <div class="firma-celda" style="width:35%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ reg.realizado_por.nombre_completo if reg.realizado_por else '________________________________' }}</div>
+        <div class="firma-label">Nombre y firma — Responsable de cloración</div>
+      </div>
+    </div>
+    <div class="firma-celda" style="width:35%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ reg.aprobador_rs.nombre_completo if reg.aprobador_rs else '________________________________' }}</div>
+        <div class="firma-label">Responsable Sanitario</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

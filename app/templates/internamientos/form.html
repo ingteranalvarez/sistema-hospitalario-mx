@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{{ url_for('patients.patient_detail', patient_id=patient.id) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>{{ patient.nombre_completo }}
+  </a>
+  <h2 class="fw-bold mt-2" style="color: var(--brand-gray);">
+    <i class="bi bi-clipboard2-pulse me-2" style="color: var(--brand-blue);"></i>{{ title }}
+  </h2>
+</div>
+
+{% if patient.alergias %}
+<div class="alert alert-danger py-2 mb-3">
+  <i class="bi bi-exclamation-triangle me-1"></i><strong>Alergias:</strong> {{ patient.alergias }}
+</div>
+{% endif %}
+
+<form method="POST">
+  {{ form.hidden_tag() }}
+
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-door-open me-2"></i>Datos de ingreso</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label fw-semibold">{{ form.tipo.label.text }} <span class="text-danger">*</span></label>
+          {{ form.tipo(class="form-select form-select-lg") }}
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label fw-semibold">{{ form.numero_habitacion.label.text }}</label>
+          {{ form.numero_habitacion(class="form-select form-select-lg") }}
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label fw-semibold">{{ form.fecha_ingreso.label.text }} <span class="text-danger">*</span></label>
+          {{ form.fecha_ingreso(class="form-control form-control-lg" + (" is-invalid" if form.fecha_ingreso.errors else "")) }}
+          {% for e in form.fecha_ingreso.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-sm-6 col-md-3" style="position:relative;">
+          <label class="form-label fw-semibold">Médico responsable</label>
+          {{ form.medico_id() }}
+          <div class="input-group">
+            <input type="text" id="medico_search" class="form-control form-control-lg"
+                   placeholder="Buscar por nombre o especialidad..."
+                   autocomplete="off">
+            <button type="button" class="btn btn-outline-secondary"
+                    id="btn_limpiar_medico" title="Quitar médico" style="display:none;">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+          <div id="medico_dropdown" class="list-group shadow-sm mt-1"
+               style="display:none; position:absolute; z-index:1000; width:100%; max-width:min(400px, calc(100vw - 2rem));"></div>
+          <div id="medico_seleccionado" class="form-text text-success fw-semibold mt-1"></div>
+          <a href="#" id="btn_nuevo_medico" class="form-text text-primary mt-1"
+             style="display:none; text-decoration:none;">
+            <i class="bi bi-person-plus me-1"></i>Registrar como nuevo médico
+          </a>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">{{ form.motivo_ingreso.label.text }}</label>
+          {{ form.motivo_ingreso(class="form-control", rows=2, placeholder="Describe el motivo de ingreso...") }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header"><i class="bi bi-journal-text me-2"></i>Notas clínicas de ingreso</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.diagnostico_ingreso.label.text }}</label>
+          {{ form.diagnostico_ingreso(class="form-control", rows=3, placeholder="Diagnóstico inicial...") }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.notas_clinicas.label.text }}</label>
+          {{ form.notas_clinicas(class="form-control", rows=3, placeholder="Observaciones generales...") }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-3 justify-content-end">
+    <a href="{{ url_for('patients.patient_detail', patient_id=patient.id) }}"
+       class="btn btn-outline-secondary btn-lg">Cancelar</a>
+    <button type="submit" class="btn btn-brand btn-lg px-5">
+      <i class="bi bi-check-lg me-2"></i>
+      {% if internamiento is defined %}Guardar cambios{% else %}Registrar internamiento{% endif %}
+    </button>
+  </div>
+</form>
+
+{# ── Modal: registrar médico rápido ──────────────────────────────────── #}
+<div class="modal fade" id="modalNuevoMedico" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-person-plus me-2"></i>Registrar nuevo médico</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Nombre(s) <span class="text-danger">*</span></label>
+          <input type="text" id="nm_nombre" class="form-control" placeholder="Ej. Carlos Alberto">
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Apellido paterno <span class="text-danger">*</span></label>
+            <input type="text" id="nm_ap_paterno" class="form-control" placeholder="Ej. García">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Apellido materno</label>
+            <input type="text" id="nm_ap_materno" class="form-control" placeholder="Ej. López">
+          </div>
+        </div>
+        <div class="row g-3 mt-1">
+          <div class="col-md-7">
+            <label class="form-label fw-semibold">Especialidad</label>
+            <input type="text" id="nm_especialidad" class="form-control" placeholder="Ej. Cirugía General">
+          </div>
+          <div class="col-md-5">
+            <label class="form-label fw-semibold">Cédula profesional</label>
+            <input type="text" id="nm_cedula" class="form-control" placeholder="Ej. 1234567">
+          </div>
+        </div>
+        <div id="nm_error" class="text-danger small mt-2" style="display:none;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-brand" id="btn_guardar_medico">
+          <i class="bi bi-floppy me-1"></i>Guardar y seleccionar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const searchInput   = document.getElementById('medico_search');
+  const dropdown      = document.getElementById('medico_dropdown');
+  const hiddenId      = document.getElementById('medico_id');
+  const labelSel      = document.getElementById('medico_seleccionado');
+  const btnLimpiar    = document.getElementById('btn_limpiar_medico');
+  const btnNuevo      = document.getElementById('btn_nuevo_medico');
+  const modalEl       = document.getElementById('modalNuevoMedico');
+  const modal         = new bootstrap.Modal(modalEl);
+  let lastQuery       = '';
+  let debounceTimer;
+
+  // Pre-cargar médico si ya existe (modo edición)
+  {% if internamiento is defined and internamiento.medico %}
+  seleccionarMedico('{{ internamiento.medico.id }}',
+    'Dr. {{ internamiento.medico.nombre_completo }}',
+    '{{ internamiento.medico.especialidad or "" }}');
+  {% endif %}
+
+  searchInput.addEventListener('input', function () {
+    const q = this.value.trim();
+    clearTimeout(debounceTimer);
+    if (q.length < 2) { dropdown.style.display = 'none'; btnNuevo.style.display = 'none'; return; }
+    debounceTimer = setTimeout(() => buscar(q), 250);
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!dropdown.contains(e.target) && e.target !== searchInput) {
+      dropdown.style.display = 'none';
+    }
+  });
+
+  function buscar(q) {
+    lastQuery = q;
+    fetch(`/medicos/buscar-json?q=${encodeURIComponent(q)}`)
+      .then(r => r.json())
+      .then(data => {
+        dropdown.innerHTML = '';
+        if (data.length === 0) {
+          btnNuevo.style.display = 'block';
+          dropdown.style.display = 'none';
+          return;
+        }
+        btnNuevo.style.display = 'none';
+        data.forEach(m => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'list-group-item list-group-item-action py-2';
+          item.innerHTML = `<strong>${m.nombre}</strong>${m.especialidad ? ' <span class="text-muted small">— ' + m.especialidad + '</span>' : ''}`;
+          item.addEventListener('click', () => seleccionarMedico(m.id, m.nombre, m.especialidad));
+          dropdown.appendChild(item);
+        });
+        // Opción al final para registrar nuevo
+        const nuevo = document.createElement('button');
+        nuevo.type = 'button';
+        nuevo.className = 'list-group-item list-group-item-action py-2 text-primary';
+        nuevo.innerHTML = '<i class="bi bi-person-plus me-1"></i>No está en la lista — Registrar nuevo médico';
+        nuevo.addEventListener('click', () => { dropdown.style.display = 'none'; abrirModal(); });
+        dropdown.appendChild(nuevo);
+        dropdown.style.display = 'block';
+      });
+  }
+
+  function seleccionarMedico(id, nombre, especialidad) {
+    hiddenId.value = id;
+    searchInput.value = nombre;
+    searchInput.disabled = true;
+    labelSel.textContent = especialidad ? `Especialidad: ${especialidad}` : '';
+    btnLimpiar.style.display = 'inline-flex';
+    btnNuevo.style.display = 'none';
+    dropdown.style.display = 'none';
+  }
+
+  btnLimpiar.addEventListener('click', function () {
+    hiddenId.value = '';
+    searchInput.value = '';
+    searchInput.disabled = false;
+    labelSel.textContent = '';
+    btnLimpiar.style.display = 'none';
+    searchInput.focus();
+  });
+
+  btnNuevo.addEventListener('click', function (e) {
+    e.preventDefault();
+    abrirModal();
+  });
+
+  function abrirModal() {
+    // Pre-llenar nombre si escribió algo
+    const partes = lastQuery.trim().split(' ');
+    document.getElementById('nm_nombre').value = partes.length > 1 ? partes.slice(0, -1).join(' ') : partes[0] || '';
+    document.getElementById('nm_ap_paterno').value = partes.length > 1 ? partes[partes.length - 1] : '';
+    document.getElementById('nm_ap_materno').value = '';
+    document.getElementById('nm_especialidad').value = '';
+    document.getElementById('nm_cedula').value = '';
+    document.getElementById('nm_error').style.display = 'none';
+    modal.show();
+  }
+
+  document.getElementById('btn_guardar_medico').addEventListener('click', function () {
+    const nombre = document.getElementById('nm_nombre').value.trim();
+    const ap_paterno = document.getElementById('nm_ap_paterno').value.trim();
+    const errEl = document.getElementById('nm_error');
+
+    if (!nombre || !ap_paterno) {
+      errEl.textContent = 'Nombre y apellido paterno son obligatorios.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    fetch('/medicos/crear-rapido', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+      body: JSON.stringify({
+        nombre: nombre,
+        apellido_paterno: ap_paterno,
+        apellido_materno: document.getElementById('nm_ap_materno').value.trim(),
+        especialidad: document.getElementById('nm_especialidad').value.trim(),
+        cedula_profesional: document.getElementById('nm_cedula').value.trim(),
+      })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { errEl.textContent = data.error; errEl.style.display = 'block'; return; }
+      modal.hide();
+      seleccionarMedico(data.id, data.nombre, data.especialidad);
+    });
+  });
+})();
+</script>
+{% endblock %}

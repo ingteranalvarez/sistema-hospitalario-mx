@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}Checklist Generador — {{ reg.fecha.strftime('%d/%m/%Y') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Generador Eléctrico</h4>
+    <small class="text-muted">
+      {{ reg.fecha.strftime('%d/%m/%Y') }} ·
+      Realizado por: {{ reg.realizado_por.nombre_completo if reg.realizado_por else '—' }}
+    </small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ctrl_bitacoras.generador_pdf', gen_id=reg.id) }}"
+       class="btn btn-outline-warning btn-sm" target="_blank">
+      <i class="bi bi-file-earmark-pdf"></i> PDF
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.generador_hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Historial
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+
+  <!-- Ítems checklist -->
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header fw-semibold d-flex justify-content-between">
+        <span><i class="bi bi-list-check me-2"></i>Ítems de inspección</span>
+        {% set ok_count = reg.items | selectattr('ok') | list | length %}
+        {% set total = reg.items | length %}
+        {% if ok_count == total %}
+        <span class="badge bg-success">{{ ok_count }}/{{ total }} completados</span>
+        {% else %}
+        <span class="badge bg-warning text-dark">{{ ok_count }}/{{ total }} OK</span>
+        {% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:36px;" class="text-center">#</th>
+              <th>Descripción</th>
+              <th style="width:70px;" class="text-center">Check</th>
+              <th>Comentarios</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for it in reg.items %}
+            <tr class="{{ 'table-success' if it.ok else '' }}">
+              <td class="text-center text-muted small">{{ loop.index }}</td>
+              <td class="small">{{ it.desc }}</td>
+              <td class="text-center">
+                {% if it.ok %}
+                <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                {% else %}
+                <i class="bi bi-x-circle-fill text-danger fs-5"></i>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ it.comentario or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if reg.observaciones %}
+      <div class="card-footer">
+        <div class="text-muted small mb-1">Observaciones generales</div>
+        <div style="white-space:pre-wrap;" class="small">{{ reg.observaciones }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Fotos de evidencia -->
+    {% set fotos = reg.fotos.all() %}
+    <div class="card mt-3">
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-camera me-2"></i>Fotos de evidencia ({{ fotos|length }})</span>
+        <button class="btn btn-sm btn-outline-secondary" type="button"
+                data-bs-toggle="collapse" data-bs-target="#fotoForm">
+          <i class="bi bi-plus-lg"></i> Agregar
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="collapse mb-3" id="fotoForm">
+          <form method="POST" enctype="multipart/form-data"
+                action="{{ url_for('ctrl_bitacoras.generador_foto', gen_id=reg.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="input-group input-group-sm">
+              <input type="file" name="fotos" class="form-control"
+                     accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                     multiple capture="environment" required>
+              <button type="submit" class="btn btn-warning">
+                <i class="bi bi-upload"></i> Subir
+              </button>
+            </div>
+            <div class="form-text">Se comprimen automáticamente sin perder calidad.</div>
+          </form>
+        </div>
+
+        {% if fotos %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for foto in fotos %}
+          <div class="position-relative">
+            <a href="{{ url_for('static', filename='uploads/generador/' ~ foto.filename) }}"
+               target="_blank">
+              <img src="{{ url_for('static', filename='uploads/generador/' ~ foto.filename) }}"
+                   style="width:110px;height:110px;object-fit:cover;border-radius:6px;border:1px solid #dee2e6;"
+                   alt="foto generador">
+            </a>
+            <form method="POST" class="position-absolute top-0 end-0 m-1"
+                  action="{{ url_for('ctrl_bitacoras.generador_foto_eliminar', gen_id=reg.id, foto_id=foto.id) }}"
+                  onsubmit="return confirm('¿Eliminar esta foto?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger btn-sm py-0 px-1"
+                      title="Eliminar foto" style="line-height:1;">
+                <i class="bi bi-x"></i>
+              </button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small text-center mb-0 py-2">Sin fotos.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel aprobación -->
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        Aprobación
+        {% if reg.aprobado_completo %}
+        <span class="badge bg-success"><i class="bi bi-check2-all"></i> Completa</span>
+        {% else %}
+        <span class="badge bg-warning text-dark">Pendiente</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <!-- Estado firmas -->
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small">Jefe de Mantenimiento</span>
+            {% if reg.aprobado_jefe %}
+            <span class="badge bg-success text-truncate" style="max-width:130px;"
+                  title="{{ reg.aprobacion_jefe_fecha.strftime('%d/%m/%Y %H:%M') if reg.aprobacion_jefe_fecha else '' }}">
+              <i class="bi bi-check-circle"></i>
+              {{ reg.aprobador_jefe.nombre_completo if reg.aprobador_jefe else 'Aprobado' }}
+            </span>
+            {% else %}
+            <span class="badge bg-secondary">Pendiente</span>
+            {% endif %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="small">Responsable Sanitario</span>
+            {% if reg.aprobado_rs %}
+            <span class="badge bg-success text-truncate" style="max-width:130px;"
+                  title="{{ reg.aprobacion_rs_fecha.strftime('%d/%m/%Y %H:%M') if reg.aprobacion_rs_fecha else '' }}">
+              <i class="bi bi-check-circle"></i>
+              {{ reg.aprobador_rs.nombre_completo if reg.aprobador_rs else 'Aprobado' }}
+            </span>
+            {% else %}
+            <span class="badge bg-secondary">Pendiente</span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if not reg.aprobado_jefe or not reg.aprobado_rs %}
+        <form method="POST" action="{{ url_for('ctrl_bitacoras.generador_aprobar', gen_id=reg.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-8">
+              <select name="rol" class="form-select form-select-sm">
+                {% if not reg.aprobado_jefe %}
+                <option value="jefe">Jefe de Mantenimiento</option>
+                {% endif %}
+                {% if not reg.aprobado_rs %}
+                <option value="rs">Responsable Sanitario</option>
+                {% endif %}
+              </select>
+            </div>
+            <div class="col-4">
+              <button type="submit" class="btn btn-success btn-sm w-100">Aprobar</button>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <p class="text-muted small mb-0">
+          Aprobación completa.
+          {% if reg.aprobacion_rs_fecha %}
+          <br>Última firma: {{ reg.aprobacion_rs_fecha.strftime('%d/%m/%Y') }}
+          {% endif %}
+        </p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Info documento -->
+    <div class="card mt-3">
+      <div class="card-body py-2 px-3">
+        <div class="small text-muted">
+          <div><strong>Clave:</strong> MNT-PR-002-05</div>
+          <div><strong>Versión:</strong> 01</div>
+          <div><strong>Vigente desde:</strong> 20/09/2024</div>
+          <div><strong>Próxima revisión:</strong> 20/09/2026</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

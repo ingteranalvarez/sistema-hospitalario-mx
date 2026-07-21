@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Áreas de Mantenimiento{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-building-gear me-2"></i>Áreas de mantenimiento</h4>
+  <a href="{{ url_for('mantenimiento.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Dashboard
+  </a>
+</div>
+
+{# Formulario nueva área #}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">Nueva área</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('mantenimiento.area_nueva') }}" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-4">
+        <label class="form-label small">Nombre <span class="text-danger">*</span></label>
+        <input type="text" name="nombre" class="form-control form-control-sm" required maxlength="100">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small">Descripción</label>
+        <input type="text" name="descripcion" class="form-control form-control-sm" maxlength="300">
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-success btn-sm w-100">
+          <i class="bi bi-plus-circle"></i> Agregar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# Lista #}
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>#</th><th>Nombre</th><th>Descripción</th><th>Planes</th><th>Activa</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for area in areas %}
+          <tr>
+            <td class="text-muted small">{{ area.id }}</td>
+            <td class="fw-semibold">{{ area.nombre }}</td>
+            <td class="text-muted small">{{ area.descripcion or '—' }}</td>
+            <td>{{ area.planes.filter_by(activo=True).count() }}</td>
+            <td>
+              {% if area.activo %}
+              <span class="badge bg-success">Sí</span>
+              {% else %}
+              <span class="badge bg-secondary">No</span>
+              {% endif %}
+            </td>
+            <td>
+              <button class="btn btn-sm btn-outline-secondary py-0 px-1"
+                      data-bs-toggle="modal" data-bs-target="#editArea{{ area.id }}">
+                <i class="bi bi-pencil"></i>
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">Sin áreas. Agrega la primera arriba.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{# Modales edición #}
+{% for area in areas %}
+<div class="modal fade" id="editArea{{ area.id }}" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="post" action="{{ url_for('mantenimiento.area_editar', area_id=area.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title">Editar área</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Nombre</label>
+            <input type="text" name="nombre" class="form-control" value="{{ area.nombre }}" required maxlength="100">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Descripción</label>
+            <input type="text" name="descripcion" class="form-control" value="{{ area.descripcion or '' }}" maxlength="300">
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="activo" value="1"
+                   id="activo{{ area.id }}" {{ 'checked' if area.activo }}>
+            <label class="form-check-label" for="activo{{ area.id }}">Activa</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

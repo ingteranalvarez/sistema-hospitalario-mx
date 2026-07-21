@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "firma/_firma_badge.html" import firma_badge, firma_modal %}
+{% block title %}Orden médica — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{{ url_for('expediente.ordenes_medicas', expediente_id=expediente.id) }}"
+     class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Órdenes médicas</a>
+  <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">Orden médica</h3>
+</div>
+
+{{ firma_badge(orden, 'orden_medica') }}
+
+<form method="POST" id="formOrden">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="fecha_hora" class="form-control"
+                 value="{{ orden.fecha_hora.strftime('%Y-%m-%dT%H:%M') if orden.fecha_hora else '' }}">
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Médico</label>
+          <input type="text" name="nombre_medico" class="form-control"
+                 value="{{ orden.nombre_medico or nombre_medico_default }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Órdenes médicas</label>
+          <textarea name="contenido" class="form-control font-monospace" rows="12">{{ orden.contenido or '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="d-flex justify-content-end gap-2">
+    <a href="{{ url_for('expediente.ordenes_medicas', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary">Cancelar</a>
+    {% if not orden.firmado and puede_editar %}
+    <button type="submit" class="btn btn-brand px-5">
+      <i class="bi bi-floppy me-1"></i>Guardar cambios
+    </button>
+    {% elif not puede_editar %}
+    <span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura</span>
+    {% endif %}
+  </div>
+</form>
+
+{% if orden.firmado %}
+<script>
+  document.querySelectorAll('#formOrden input, #formOrden textarea, #formOrden select')
+    .forEach(el => el.setAttribute('disabled', true));
+</script>
+{% endif %}
+
+{{ firma_modal() }}
+{% endblock %}

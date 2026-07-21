@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Control Plagas — {{ reg.fecha.strftime('%d/%m/%Y') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-bug me-2 text-warning"></i>Control de Plagas</h4>
+    <small class="text-muted">{{ reg.fecha.strftime('%d/%m/%Y') }} · {{ reg.empresa or '—' }}</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ctrl_bitacoras.plagas_pdf', plagas_id=reg.id) }}"
+       class="btn btn-outline-danger btn-sm" target="_blank">
+      <i class="bi bi-file-earmark-pdf"></i> PDF
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.plagas_hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Plagas
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-7">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Datos del servicio</div>
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-6"><div class="text-muted small">Empresa</div><div class="fw-semibold">{{ reg.empresa or '—' }}</div></div>
+          <div class="col-6"><div class="text-muted small">Técnico</div><div>{{ reg.tecnico or '—' }}</div></div>
+          <div class="col-6"><div class="text-muted small">Tipo de servicio</div>
+            <div>
+              {% if reg.tipo_servicio == 'fumigacion' %}Fumigación
+              {% elif reg.tipo_servicio == 'desratizacion' %}Desratización
+              {% elif reg.tipo_servicio == 'ambos' %}Fumigación + Desratización
+              {% else %}—{% endif %}
+            </div>
+          </div>
+          <div class="col-6"><div class="text-muted small">No. de certificado</div><div>{{ reg.certificado_num or '—' }}</div></div>
+        </div>
+        {% if reg.areas_tratadas %}
+        <hr class="my-2">
+        <div class="text-muted small mb-1">Áreas tratadas</div>
+        <div style="white-space:pre-wrap;">{{ reg.areas_tratadas }}</div>
+        {% endif %}
+        {% if reg.productos %}
+        <hr class="my-2">
+        <div class="text-muted small mb-1">Productos aplicados</div>
+        <div style="white-space:pre-wrap;">{{ reg.productos }}</div>
+        {% endif %}
+        {% if reg.observaciones %}
+        <hr class="my-2">
+        <div class="text-muted small mb-1">Observaciones</div>
+        <div style="white-space:pre-wrap;">{{ reg.observaciones }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        Aprobación
+        {% if reg.aprobado_completo %}<span class="badge bg-success"><i class="bi bi-check2-all"></i> Completa</span>
+        {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small">Jefe de Mantenimiento</span>
+            {% if reg.aprobado_jefe %}
+            <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ reg.aprobador_jefe.nombre_completo if reg.aprobador_jefe else '' }}</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="small">Responsable Sanitario</span>
+            {% if reg.aprobado_rs %}
+            <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ reg.aprobador_rs.nombre_completo if reg.aprobador_rs else '' }}</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </div>
+        </div>
+        {% if not reg.aprobado_jefe or not reg.aprobado_rs %}
+        <form method="post" action="{{ url_for('ctrl_bitacoras.plagas_aprobar', plagas_id=reg.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-8">
+              <select name="rol" class="form-select form-select-sm">
+                {% if not reg.aprobado_jefe %}<option value="jefe">Jefe de Mantenimiento</option>{% endif %}
+                {% if not reg.aprobado_rs %}<option value="rs">Responsable Sanitario</option>{% endif %}
+              </select>
+            </div>
+            <div class="col-4">
+              <button type="submit" class="btn btn-success btn-sm w-100">Aprobar</button>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <p class="text-muted small mb-0">Aprobado el {{ reg.aprobacion_fecha.strftime('%d/%m/%Y') if reg.aprobacion_fecha else '—' }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

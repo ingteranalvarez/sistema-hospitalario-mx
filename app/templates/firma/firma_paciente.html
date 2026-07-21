@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Firma de Consentimientos — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('expediente.consentimientos_hub', expediente_id=expediente.id) }}"
+     class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Consentimientos
+  </a>
+</div>
+
+<div class="row g-4 mb-4">
+  {# ── Panel izquierdo: info + QR ── #}
+  <div class="col-lg-3">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-person-check me-2" style="color:var(--brand-blue);"></i>
+        Información
+      </div>
+      <div class="card-body">
+        <p class="mb-1"><strong>Paciente:</strong> {{ paciente.nombre_completo }}</p>
+        <p class="mb-1"><strong>Expediente:</strong> {{ expediente.numero }}</p>
+        <p class="mb-3"><strong>Internamiento:</strong> {{ internamiento.id[:8] }}</p>
+        <hr>
+        <p class="small fw-semibold mb-2">
+          <i class="bi bi-qr-code me-1"></i>Lee los consentimientos en tu celular:
+        </p>
+        <div class="text-center mb-2">
+          <img src="data:image/png;base64,{{ qr_b64 }}" alt="QR Consentimientos"
+               class="img-fluid" style="max-width:160px; border:1px solid #ddd; border-radius:8px;">
+        </div>
+        <p class="text-muted text-center" style="font-size:.75rem;">
+          Escanea para leer antes de firmar
+        </p>
+        <hr>
+        {% if firma_existente %}
+        <div class="alert alert-success p-2 small mb-0">
+          <i class="bi bi-patch-check-fill me-1"></i>
+          <strong>Ya hay firma registrada</strong><br>
+          {{ firma_existente.signed_at|local_dt }}<br>
+          {{ firma_existente.nombre_firmante }}
+        </div>
+        {% else %}
+        <div class="alert alert-info p-2 small mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          Al guardar se firma el paquete de <strong>{{ tipos|length }} consentimientos</strong>.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Formulario principal ── #}
+  <div class="col-lg-9">
+    <form method="POST" id="formFirmaPaciente">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {# Campos ocultos para todas las imágenes #}
+      <input type="hidden" name="firma_imagen"   id="hiddenFirmaPaciente">
+      <input type="hidden" name="familiar_firma" id="hiddenFirmaFamiliar">
+      <input type="hidden" name="testigo1_firma" id="hiddenFirmaTestigo1">
+      <input type="hidden" name="testigo2_firma" id="hiddenFirmaTestigo2">
+
+      {# ── 1. Paciente ── #}
+      <div class="card mb-3">
+        <div class="card-header fw-semibold">
+          <i class="bi bi-person me-2" style="color:var(--brand-blue);"></i>
+          1. Firma del paciente <span class="text-danger">*</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-7">
+              <label class="form-label fw-semibold">Nombre completo <span class="text-danger">*</span></label>
+              <input type="text" name="nombre_firmante" class="form-control"
+                     value="{{ paciente.nombre_completo }}" required
+                     placeholder="Nombre de quien firma">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label fw-semibold">Parentesco / Calidad</label>
+              <select name="parentesco" class="form-select">
+                <option value="Paciente" selected>Paciente</option>
+                <option value="Cónyuge">Cónyuge</option>
+                <option value="Padre/Madre">Padre / Madre</option>
+                <option value="Hijo/a">Hijo / Hija</option>
+                <option value="Tutor legal">Tutor legal</option>
+                <option value="Otro familiar">Otro familiar</option>
+              </select>
+            </div>
+          </div>
+          {{ signature_canvas('canvasPaciente', 'btnLimpiarPaciente') }}
+        </div>
+      </div>
+
+      {# ── 2. Familiar / tutor legal ── #}
+      <div class="card mb-3">
+        <div class="card-header fw-semibold">
+          <i class="bi bi-people me-2" style="color:var(--brand-blue);"></i>
+          2. Familiar o tutor legal
+          <span class="text-muted fw-normal small ms-2">(opcional)</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-8">
+              <label class="form-label fw-semibold">Nombre completo</label>
+              <input type="text" name="familiar_nombre" class="form-control"
+                     value="{{ paciente.contacto_emergencia_nombre or '' }}"
+                     placeholder="Nombre del familiar o tutor">
+            </div>
+          </div>
+          {{ signature_canvas('canvasFamiliar', 'btnLimpiarFamiliar') }}
+        </div>
+      </div>
+
+      {# ── 3. Testigo 1 ── #}
+      <div class="card mb-3">
+        <div class="card-header fw-semibold">
+          <i class="bi bi-person-badge me-2" style="color:var(--brand-blue);"></i>
+          3. Testigo 1
+          <span class="text-muted fw-normal small ms-2">(opcional)</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-8">
+              <label class="form-label fw-semibold">Nombre completo</label>
+              <input type="text" name="testigo1_nombre" class="form-control"
+                     placeholder="Nombre del testigo 1">
+            </div>
+          </div>
+          {{ signature_canvas('canvasTestigo1', 'btnLimpiarTestigo1') }}
+        </div>
+      </div>
+
+      {# ── 4. Testigo 2 ── #}
+      <div class="card mb-3">
+        <div class="card-header fw-semibold">
+          <i class="bi bi-person-badge me-2" style="color:var(--brand-blue);"></i>
+          4. Testigo 2
+          <span class="text-muted fw-normal small ms-2">(opcional)</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-8">
+              <label class="form-label fw-semibold">Nombre completo</label>
+              <input type="text" name="testigo2_nombre" class="form-control"
+                     placeholder="Nombre del testigo 2">
+            </div>
+          </div>
+          {{ signature_canvas('canvasTestigo2', 'btnLimpiarTestigo2') }}
+        </div>
+      </div>
+
+      {# Botones #}
+      <div class="d-flex justify-content-end gap-2 mt-2">
+        <a href="{{ url_for('expediente.consentimientos_hub', expediente_id=expediente.id) }}"
+           class="btn btn-outline-secondary">Cancelar</a>
+        <button type="button" class="btn btn-brand btn-lg px-5" id="btnGuardar">
+          <i class="bi bi-check-circle me-2"></i>Guardar firmas y consentimientos
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{# ── Macro para canvas reutilizable ── #}
+{% macro signature_canvas(canvas_id, btn_id) %}
+<label class="form-label fw-semibold">Firma con dedo o stylus:</label>
+<div class="border rounded p-1 bg-white" style="touch-action:none;">
+  <canvas id="{{ canvas_id }}" width="700" height="160"
+          style="width:100%; height:160px; cursor:crosshair; display:block;
+                 border-bottom:2px dashed #ccc;"></canvas>
+</div>
+<div class="d-flex justify-content-between mt-1">
+  <span class="text-muted small">Firma sobre la línea</span>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="{{ btn_id }}">
+    <i class="bi bi-eraser me-1"></i>Limpiar
+  </button>
+</div>
+{% endmacro %}
+
+{% block extra_js %}
+<script>
+// ── Clase reutilizable para cada canvas de firma ────────────────────────
+class SignaturePad {
+  constructor(canvasId, btnLimpiarId) {
+    this.canvas   = document.getElementById(canvasId);
+    this.ctx      = this.canvas.getContext('2d');
+    this.drawing  = false;
+    this.hasStroke = false;
+
+    this.ctx.strokeStyle = '#1a1a2e';
+    this.ctx.lineWidth   = 2.5;
+    this.ctx.lineCap     = 'round';
+    this.ctx.lineJoin    = 'round';
+
+    this.canvas.addEventListener('mousedown',  e => this._start(e));
+    this.canvas.addEventListener('mousemove',  e => this._draw(e));
+    this.canvas.addEventListener('mouseup',    e => this._end(e));
+    this.canvas.addEventListener('touchstart', e => this._start(e), {passive:false});
+    this.canvas.addEventListener('touchmove',  e => this._draw(e),  {passive:false});
+    this.canvas.addEventListener('touchend',   e => this._end(e),   {passive:false});
+
+    document.getElementById(btnLimpiarId).addEventListener('click', () => this.clear());
+  }
+
+  _pos(e) {
+    const r   = this.canvas.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    return {
+      x: (src.clientX - r.left) * (this.canvas.width  / r.width),
+      y: (src.clientY - r.top)  * (this.canvas.height / r.height)
+    };
+  }
+
+  _start(e) { e.preventDefault(); this.drawing = true; const p = this._pos(e); this.ctx.beginPath(); this.ctx.moveTo(p.x, p.y); }
+  _draw(e)  { e.preventDefault(); if (!this.drawing) return; this.hasStroke = true; const p = this._pos(e); this.ctx.lineTo(p.x, p.y); this.ctx.stroke(); }
+  _end(e)   { e.preventDefault(); this.drawing = false; }
+
+  clear() { this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.hasStroke = false; }
+  toDataURL() { return this.hasStroke ? this.canvas.toDataURL('image/png') : ''; }
+}
+
+// ── Instanciar los 4 pads ───────────────────────────────────────────────
+const padPaciente  = new SignaturePad('canvasPaciente',  'btnLimpiarPaciente');
+const padFamiliar  = new SignaturePad('canvasFamiliar',  'btnLimpiarFamiliar');
+const padTestigo1  = new SignaturePad('canvasTestigo1',  'btnLimpiarTestigo1');
+const padTestigo2  = new SignaturePad('canvasTestigo2',  'btnLimpiarTestigo2');
+
+// ── Al guardar: volcar imágenes a los inputs ocultos y enviar ───────────
+document.getElementById('btnGuardar').addEventListener('click', function() {
+  document.getElementById('hiddenFirmaPaciente').value = padPaciente.toDataURL();
+  document.getElementById('hiddenFirmaFamiliar').value = padFamiliar.toDataURL();
+  document.getElementById('hiddenFirmaTestigo1').value = padTestigo1.toDataURL();
+  document.getElementById('hiddenFirmaTestigo2').value = padTestigo2.toDataURL();
+  document.getElementById('formFirmaPaciente').submit();
+});
+</script>
+{% endblock %}

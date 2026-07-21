@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Temperatura — {{ reg.equipo_label }} {{ '%02d'|format(reg.mes) }}/{{ reg.anio }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0">
+      <i class="bi bi-thermometer-half me-2 text-danger"></i>
+      {{ reg.equipo_label }}
+    </h4>
+    <small class="text-muted">
+      {{ '%02d/%s'|format(reg.mes, reg.anio) }}
+      · {{ reg.realizado_por.nombre_completo if reg.realizado_por else '—' }}
+      · {{ reg.modelo_equipo or '' }} {% if reg.numero_serie %}(S/N {{ reg.numero_serie }}){% endif %}
+    </small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ctrl_bitacoras.temperatura_nuevo') }}" class="btn btn-danger btn-sm">
+      <i class="bi bi-plus-circle"></i> Nuevo registro
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.temperatura_pdf', temp_id=reg.id) }}"
+       class="btn btn-outline-danger btn-sm" target="_blank">
+      <i class="bi bi-file-earmark-pdf"></i> PDF
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.temperatura_hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Temperatura
+    </a>
+  </div>
+</div>
+
+{% if reg.grafica_svg %}
+<div class="card mb-3">
+  <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+    <span>Comportamiento de la {{ 'Temperatura y Humedad' if reg.tiene_humedad else 'Temperatura' }}
+      — {{ reg.nombre_mes|capitalize }} {{ reg.anio }}</span>
+    {% if reg.clave_doc %}<span class="badge bg-light text-dark border">Clave: {{ reg.clave_doc }}</span>{% endif %}
+  </div>
+  <div class="card-body text-center" style="overflow-x:auto;">
+    {{ reg.grafica_svg | safe }}
+    {% if reg.ref_temp %}
+    <div class="small text-muted mt-2">
+      Ref. temperatura: {{ reg.ref_temp }}{% if reg.tiene_humedad and reg.ref_humedad %} · Ref. humedad: {{ reg.ref_humedad }}{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-md-7">
+    {# Estadísticas #}
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Resumen estadístico del mes</div>
+      <div class="card-body">
+        <div class="d-flex flex-column gap-2">
+          {% for item in reg.resumen_temperatura %}
+          <div class="d-flex align-items-center justify-content-between border rounded px-3 py-2">
+            <div>
+              <div class="fw-semibold">{{ item.etiqueta }}</div>
+              <div class="text-muted small">{{ item.detalle }}</div>
+            </div>
+            <div class="text-end">
+              <div class="fs-4 fw-bold {{ 'text-danger' if item.estado.clase == 'danger' else 'text-dark' }}">
+                {{ '%.1f'|format(item.valor)~' °C' if item.valor is not none else '—' }}
+              </div>
+              <span class="badge text-bg-{{ item.estado.clase }}">{{ item.estado.texto }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if reg.ref_temp %}
+        <div class="small text-muted mt-3">Rango esperado: {{ reg.ref_temp }}</div>
+        {% endif %}
+        {% if reg.hum_avg is not none or reg.hum_max is not none %}
+        <hr class="my-3">
+        <div class="row g-3">
+          <div class="col-4 text-center">
+            <div class="text-muted small">Humedad Máxima</div>
+            <div class="fs-5 fw-bold">{{ '%.1f'|format(reg.hum_max)~'%' if reg.hum_max is not none else '—' }}</div>
+          </div>
+          <div class="col-4 text-center">
+            <div class="text-muted small">Humedad Mínima</div>
+            <div class="fs-5 fw-bold">{{ '%.1f'|format(reg.hum_min)~'%' if reg.hum_min is not none else '—' }}</div>
+          </div>
+          <div class="col-4 text-center">
+            <div class="text-muted small">Humedad Promedio</div>
+            <div class="fs-5 fw-bold text-info">{{ '%.1f'|format(reg.hum_avg)~'%' if reg.hum_avg is not none else '—' }}</div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card border-warning mb-3">
+      <div class="card-header fw-semibold bg-warning bg-opacity-10 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-wrench me-1"></i>Acción correctiva</span>
+        {% if reg.accion_correctiva is none %}
+        <span class="badge text-bg-secondary">Pendiente de decisión</span>
+        {% elif reg.accion_correctiva %}
+        <span class="badge text-bg-warning">Requiere acción</span>
+        {% else %}
+        <span class="badge text-bg-success">Sin acción requerida</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if reg.aprobado_completo %}
+          {% if reg.accion_correctiva is none %}
+          <p class="text-muted mb-0">No se registró decisión de acción correctiva.</p>
+          {% elif reg.accion_correctiva %}
+          <pre style="white-space:pre-wrap; font-family:inherit; margin:0;">{{ reg.accion_descripcion or '—' }}</pre>
+          {% else %}
+          <p class="text-muted mb-0">Se revisó la gráfica y no se marcó acción correctiva.</p>
+          {% endif %}
+        {% else %}
+        <form method="post" action="{{ url_for('ctrl_bitacoras.temperatura_accion_correctiva', temp_id=reg.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="accion_correctiva" value="1"
+                   id="accion_check" {{ 'checked' if reg.accion_correctiva }}
+                   onchange="document.getElementById('accion_div').classList.toggle('d-none', !this.checked)">
+            <label class="form-check-label fw-semibold" for="accion_check">
+              Aplica acción control/correctiva
+            </label>
+          </div>
+          {% if reg.accion_correctiva is none %}
+          <div class="alert alert-light border small mb-3">
+            Revisa la gráfica y guarda esta decisión antes de aprobar el reporte.
+          </div>
+          {% endif %}
+          <div id="accion_div" class="{{ '' if reg.accion_correctiva else 'd-none' }}">
+            <label class="form-label">Resumen de acciones</label>
+            <textarea name="accion_descripcion" class="form-control" rows="3"
+                      placeholder="Describe el desvío y las acciones que se tomarán para controlarlo/corregirlo.">{{ reg.accion_descripcion or '' }}</textarea>
+          </div>
+          <div class="text-end mt-3">
+            <button type="submit" class="btn btn-warning btn-sm">
+              <i class="bi bi-save"></i> Guardar decisión
+            </button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if reg.observaciones %}
+    <div class="card">
+      <div class="card-header fw-semibold">Observaciones</div>
+      <div class="card-body">
+        <pre style="white-space:pre-wrap; font-family:inherit; margin:0;">{{ reg.observaciones }}</pre>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        Aprobación
+        {% if reg.aprobado_completo %}<span class="badge bg-success"><i class="bi bi-check2-all"></i> Completa</span>
+        {% else %}<span class="badge bg-warning text-dark">Pendiente</span>{% endif %}
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small">Jefe de Mantenimiento</span>
+            {% if reg.aprobado_jefe %}
+            <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ reg.aprobador_jefe.nombre_completo if reg.aprobador_jefe else '' }}</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="small">Responsable Sanitario</span>
+            {% if reg.aprobado_rs %}
+            <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ reg.aprobador_rs.nombre_completo if reg.aprobador_rs else '' }}</span>
+            {% else %}<span class="badge bg-secondary">Pendiente</span>{% endif %}
+          </div>
+        </div>
+
+        {% if not reg.aprobado_jefe or not reg.aprobado_rs %}
+        <form method="post" action="{{ url_for('ctrl_bitacoras.temperatura_aprobar', temp_id=reg.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-8">
+              <select name="rol" class="form-select form-select-sm">
+                {% if not reg.aprobado_jefe %}<option value="jefe">Jefe de Mantenimiento</option>{% endif %}
+                {% if not reg.aprobado_rs %}<option value="rs">Responsable Sanitario</option>{% endif %}
+              </select>
+            </div>
+            <div class="col-4">
+              <button type="submit" class="btn btn-success btn-sm w-100">Aprobar</button>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <p class="text-muted small mb-0">Aprobado el {{ reg.aprobacion_fecha.strftime('%d/%m/%Y') if reg.aprobacion_fecha else '—' }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if reg.archivo_excel %}
+    <div class="card mt-3">
+      <div class="card-body py-2 px-3">
+        <div class="small text-muted"><i class="bi bi-file-earmark-excel me-1 text-success"></i>Archivo adjunto:</div>
+        <div class="small fw-semibold">{{ reg.archivo_excel }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

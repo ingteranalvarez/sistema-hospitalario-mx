@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+
+{% block title %}Auditoría — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0"><i class="bi bi-shield-check me-2"></i>Registro de Auditoría</h4>
+  <span class="text-muted small">{{ pagination.total }} registro{{ 's' if pagination.total != 1 }}</span>
+</div>
+
+<!-- Filtros -->
+<div class="card mb-4">
+  <div class="card-body py-3">
+    <form method="GET" action="{{ url_for('auditoria.list_logs') }}" class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label form-label-sm mb-1">Acción</label>
+        <select name="action" class="form-select form-select-sm">
+          <option value="">Todas</option>
+          {% for a in actions %}
+            <option value="{{ a }}" {% if f_action == a %}selected{% endif %}>{{ a }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label form-label-sm mb-1">Tabla</label>
+        <select name="table" class="form-select form-select-sm">
+          <option value="">Todas</option>
+          {% for t in tables %}
+            <option value="{{ t }}" {% if f_table == t %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label form-label-sm mb-1">Usuario</label>
+        <select name="user_id" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          {% for u in usuarios %}
+            <option value="{{ u.id }}" {% if f_user_id == u.id %}selected{% endif %}>
+              {{ u.nombre_completo }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label form-label-sm mb-1">Desde</label>
+        <input type="date" name="fecha_desde" class="form-control form-control-sm"
+               value="{{ f_fecha_desde }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label form-label-sm mb-1">Hasta</label>
+        <input type="date" name="fecha_hasta" class="form-control form-control-sm"
+               value="{{ f_fecha_hasta }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label form-label-sm mb-1">Buscar ID / IP</label>
+        <input type="search" name="q" class="form-control form-control-sm search-input"
+               placeholder="ID o IP…" value="{{ f_q }}">
+      </div>
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-brand btn-sm">
+          <i class="bi bi-funnel me-1"></i>Filtrar
+        </button>
+        <a href="{{ url_for('auditoria.list_logs') }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-x-circle me-1"></i>Limpiar
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Tabla -->
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover table-sm mb-0 align-middle">
+      <thead class="table-dark">
+        <tr>
+          <th style="width:150px">Fecha y hora</th>
+          <th style="width:130px">Usuario</th>
+          <th style="width:90px">Acción</th>
+          <th style="width:140px">Tabla</th>
+          <th>ID Registro</th>
+          <th style="width:120px">IP</th>
+          <th style="width:60px">Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="text-nowrap">{{ log.timestamp | local_dt('%d/%m/%Y %H:%M:%S') }}</td>
+          <td>
+            {% if log.user %}
+              {{ log.user.nombre_completo }}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% set badge = {
+              'LOGIN':  'success',
+              'LOGOUT': 'secondary',
+              'CREATE': 'primary',
+              'UPDATE': 'warning',
+              'DELETE': 'danger',
+              'PRINT':  'info'
+            } %}
+            <span class="badge bg-{{ badge.get(log.action, 'secondary') }}">{{ log.action }}</span>
+          </td>
+          <td><code class="text-muted small">{{ log.table_name or '—' }}</code></td>
+          <td><code class="small">{{ log.record_id or '—' }}</code></td>
+          <td class="small text-muted">{{ log.ip_address or '—' }}</td>
+          <td class="text-center">
+            {% if log.old_values or log.new_values %}
+            <button class="btn btn-sm btn-outline-secondary py-0 px-1"
+                    data-bs-toggle="modal" data-bs-target="#modal-{{ log.id }}"
+                    title="Ver cambios">
+              <i class="bi bi-eye"></i>
+            </button>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-4">No hay registros con los filtros aplicados.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Paginación -->
+{% if pagination.pages > 1 %}
+<nav class="mt-3">
+  <ul class="pagination pagination-sm justify-content-center mb-0">
+    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('auditoria.list_logs',
+          page=pagination.prev_num, action=f_action, table=f_table,
+          user_id=f_user_id, fecha_desde=f_fecha_desde,
+          fecha_hasta=f_fecha_hasta, q=f_q) }}">
+        <i class="bi bi-chevron-left"></i>
+      </a>
+    </li>
+    {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+      {% if p %}
+        <li class="page-item {% if p == pagination.page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('auditoria.list_logs',
+              page=p, action=f_action, table=f_table,
+              user_id=f_user_id, fecha_desde=f_fecha_desde,
+              fecha_hasta=f_fecha_hasta, q=f_q) }}">{{ p }}</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('auditoria.list_logs',
+          page=pagination.next_num, action=f_action, table=f_table,
+          user_id=f_user_id, fecha_desde=f_fecha_desde,
+          fecha_hasta=f_fecha_hasta, q=f_q) }}">
+        <i class="bi bi-chevron-right"></i>
+      </a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+
+<!-- Modales de detalle (old/new values) -->
+{% for log in logs %}
+  {% if log.old_values or log.new_values %}
+  <div class="modal fade" id="modal-{{ log.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title">
+            <i class="bi bi-clock-history me-2"></i>
+            Cambios — {{ log.action }} · {{ log.table_name }} · {{ log.timestamp | local_dt('%d/%m/%Y %H:%M:%S') }}
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            {% if log.old_values %}
+            <div class="col-md-6">
+              <h6 class="text-danger"><i class="bi bi-dash-circle me-1"></i>Antes</h6>
+              <pre class="bg-light rounded p-2 small" style="max-height:300px;overflow:auto;">{{ log.old_values | tojson(indent=2) }}</pre>
+            </div>
+            {% endif %}
+            {% if log.new_values %}
+            <div class="col-md-6">
+              <h6 class="text-success"><i class="bi bi-plus-circle me-1"></i>Después</h6>
+              <pre class="bg-light rounded p-2 small" style="max-height:300px;overflow:auto;">{{ log.new_values | tojson(indent=2) }}</pre>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+{% endfor %}
+
+{% endblock %}

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Permisos de {{ user.nombre_completo }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-person-lock me-2" style="color: var(--brand-blue);"></i>Permisos individuales
+    </h2>
+    <p class="text-muted mb-0 mt-1">
+      {{ user.nombre_completo }}
+      <span class="badge ms-1" style="background-color: var(--brand-blue);">
+        {{ user.role.name.replace('_',' ').title() }}
+      </span>
+    </p>
+  </div>
+  <a href="{{ url_for('users.ver_usuario', user_id=user.id) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Volver al perfil
+  </a>
+</div>
+
+<div class="alert alert-info d-flex align-items-start gap-2 mb-4">
+  <i class="bi bi-info-circle-fill mt-1"></i>
+  <div>
+    Los overrides individuales <strong>anulan</strong> los permisos del rol.
+    <span class="badge bg-secondary">Heredado</span> = sin override (usa el rol).
+    <span class="badge bg-success">Concedido</span> = acceso garantizado independiente del rol.
+    <span class="badge bg-danger">Denegado</span> = acceso bloqueado independiente del rol.
+  </div>
+</div>
+
+{% for module, perms in perms_by_module.items() %}
+<div class="card mb-3">
+  <div class="card-header fw-semibold text-uppercase small" style="color: var(--brand-gray);">
+    <i class="bi bi-folder2-open me-1"></i>{{ module }}
+  </div>
+  <ul class="list-group list-group-flush">
+    {% for perm in perms %}
+    {% set ov = overrides.get(perm.id) %}
+    {# ov = None → heredado, True → concedido, False → denegado #}
+    {% set role_has = user.role and user.role.has_permission(perm.name) %}
+    <li class="list-group-item d-flex justify-content-between align-items-center" id="row-{{ perm.id }}">
+      <div>
+        <span class="fw-semibold">{{ perm.description or perm.name }}</span>
+        <br><small class="text-muted font-monospace">{{ perm.name }}</small>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        {# Badge estado actual #}
+        {% if ov is none %}
+          <span class="badge bg-secondary state-badge" id="badge-{{ perm.id }}">
+            Heredado {{ '✓' if role_has else '✗' }}
+          </span>
+        {% elif ov %}
+          <span class="badge bg-success state-badge" id="badge-{{ perm.id }}">Concedido ✓</span>
+        {% else %}
+          <span class="badge bg-danger state-badge" id="badge-{{ perm.id }}">Denegado ✗</span>
+        {% endif %}
+
+        {# Botones de acción #}
+        <div class="btn-group btn-group-sm" role="group">
+          <button
+            class="btn {{ 'btn-success' if ov is not none and ov else 'btn-outline-success' }} perm-action"
+            data-perm-id="{{ perm.id }}"
+            data-action="grant"
+            title="Conceder este permiso">
+            <i class="bi bi-check-lg"></i> Conceder
+          </button>
+          <button
+            class="btn {{ 'btn-danger' if ov is not none and not ov else 'btn-outline-danger' }} perm-action"
+            data-perm-id="{{ perm.id }}"
+            data-action="deny"
+            title="Denegar este permiso">
+            <i class="bi bi-x-lg"></i> Denegar
+          </button>
+          <button
+            class="btn {{ 'btn-secondary' if ov is none else 'btn-outline-secondary' }} perm-action"
+            data-perm-id="{{ perm.id }}"
+            data-action="reset"
+            title="Restablecer al valor del rol">
+            <i class="bi bi-arrow-counterclockwise"></i> Heredar
+          </button>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+
+<script>
+(function () {
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+  const userId = '{{ user.id }}';
+
+  document.querySelectorAll('.perm-action').forEach(btn => {
+    btn.addEventListener('click', async function () {
+      const permId = this.dataset.permId;
+      const action = this.dataset.action;
+      const group = this.closest('.btn-group');
+
+      group.querySelectorAll('button').forEach(b => b.disabled = true);
+      try {
+        const res = await fetch(`/usuarios/${userId}/permisos/${permId}`, {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': csrfToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ action }),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          alert(err.error || 'Error al cambiar el permiso.');
+          return;
+        }
+        const data = await res.json();
+        const badge = document.getElementById(`badge-${permId}`);
+        const [grantBtn, denyBtn, resetBtn] = group.querySelectorAll('button');
+
+        // Actualizar badge
+        if (data.state === 'granted') {
+          badge.className = 'badge bg-success state-badge';
+          badge.textContent = 'Concedido ✓';
+        } else if (data.state === 'denied') {
+          badge.className = 'badge bg-danger state-badge';
+          badge.textContent = 'Denegado ✗';
+        } else {
+          badge.className = 'badge bg-secondary state-badge';
+          badge.textContent = 'Heredado ' + (data.effective ? '✓' : '✗');
+        }
+
+        // Actualizar botones activos
+        grantBtn.className = grantBtn.className.replace(/btn-(outline-)?success/, data.state === 'granted' ? 'btn-success' : 'btn-outline-success');
+        denyBtn.className  = denyBtn.className.replace(/btn-(outline-)?danger/, data.state === 'denied'  ? 'btn-danger'  : 'btn-outline-danger');
+        resetBtn.className = resetBtn.className.replace(/btn-(outline-)?secondary/, data.state === 'inherited' ? 'btn-secondary' : 'btn-outline-secondary');
+
+      } catch (e) {
+        alert('Error de conexión.');
+      } finally {
+        group.querySelectorAll('button').forEach(b => b.disabled = false);
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

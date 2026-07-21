@@ -1,0 +1,1287 @@
+{% extends "base.html" %}
+{% block title %}Internamiento — {{ internamiento.patient.nombre_completo }} — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4">
+  <div>
+    <a href="{{ url_for('patients.patient_detail', patient_id=internamiento.patient_id) }}"
+       class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>{{ internamiento.patient.nombre_completo }}
+    </a>
+    <h2 class="fw-bold mt-2 mb-0" style="color: var(--brand-gray);">
+      {{ internamiento.tipo_display }}
+      <span class="badge ms-2 {{ 'bg-success' if internamiento.estado == 'abierto' else 'bg-secondary' }}"
+            style="font-size: 0.7rem;">
+        {{ internamiento.estado | title }}
+      </span>
+    </h2>
+    <span class="text-muted">
+      Ingreso: {{ internamiento.fecha_ingreso | local_dt('%d/%m/%Y %H:%M') }}
+      {% if internamiento.fecha_egreso %} · Egreso: {{ internamiento.fecha_egreso | local_dt('%d/%m/%Y %H:%M') }}{% endif %}
+      {% if internamiento.numero_habitacion %}
+        · <i class="bi bi-door-open"></i> {{ internamiento.numero_habitacion }}
+      {% endif %}
+      {% if internamiento.medico %} · {{ internamiento.medico.nombre_completo }}{% endif %}
+    </span>
+  </div>
+
+  <div class="d-flex gap-2 align-items-start flex-wrap">
+  {% if current_user.has_role('admin') %}
+  <button type="button" class="btn btn-outline-danger btn-sm"
+          data-bs-toggle="modal" data-bs-target="#modalEliminarInternamiento">
+    <i class="bi bi-trash me-1"></i>Eliminar
+  </button>
+  {% endif %}
+  {% if current_user.has_permission('edit_encounter') and internamiento.estado == 'abierto' %}
+
+    {# Asignación rápida de habitación #}
+    <form method="POST"
+          action="{{ url_for('internamientos.asignar_habitacion', internamiento_id=internamiento.id) }}"
+          class="d-flex gap-1 align-items-center">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="numero_habitacion" class="form-select form-select-sm" style="min-width:170px;">
+        {% for val, label in habitaciones_choices %}
+        <option value="{{ val }}" {{ 'selected' if internamiento.numero_habitacion == val }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary" title="Guardar habitación">
+        <i class="bi bi-door-open"></i>
+      </button>
+    </form>
+
+    <a href="{{ url_for('internamientos.editar_internamiento', internamiento_id=internamiento.id) }}"
+       class="btn btn-outline-secondary">
+      <i class="bi bi-pencil me-1"></i>Editar
+    </a>
+    <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalEgreso">
+      <i class="bi bi-box-arrow-right me-1"></i>Registrar egreso
+    </button>
+  {% endif %}
+  </div>
+</div>
+
+<!-- Alerta de alergias -->
+{% if internamiento.patient.alergias %}
+<div class="alert alert-danger py-2 mb-4">
+  <i class="bi bi-exclamation-triangle me-1"></i>
+  <strong>Alergias del paciente:</strong> {{ internamiento.patient.alergias }}
+</div>
+{% endif %}
+
+<div class="row g-4">
+
+  <!-- Resumen cuenta (solo para roles con acceso financiero) -->
+  {% set puede_ver_cuenta = current_user.has_permission('generate_bill') or current_user.has_permission('modify_bill') %}
+  {% if puede_ver_cuenta %}
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-receipt me-2"></i>Cuenta</div>
+      <div class="card-body">
+        {% if internamiento.cuenta %}
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Estado</span>
+          <span class="badge {{ 'bg-success' if internamiento.cuenta.estado == 'abierta' else ('bg-warning text-dark' if internamiento.cuenta.estado == 'cerrada' else 'bg-secondary') }}">
+            {{ internamiento.cuenta.estado | title }}
+          </span>
+        </div>
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Total acumulado</span>
+          <span class="fw-bold">${{ '%.2f'|format(internamiento.cuenta.total|float) }}</span>
+        </div>
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">ID cuenta</span>
+          <span class="font-monospace small">{{ internamiento.cuenta.id[:8] }}</span>
+        </div>
+
+        {% if internamiento.cuenta.estado == 'pagada' %}
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Fecha de pago</span>
+          <span>{{ internamiento.cuenta.fecha_pago | local_dt('%d/%m/%Y %H:%M') }}</span>
+        </div>
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Método</span>
+          <span class="badge bg-success">
+            {% set metodos = {'efectivo': 'Efectivo', 'tarjeta': 'Tarjeta', 'transferencia': 'Transferencia', 'cheque': 'Cheque'} %}
+            {{ metodos.get(internamiento.cuenta.metodo_pago, internamiento.cuenta.metodo_pago) }}
+          </span>
+        </div>
+        {% if internamiento.cuenta.referencia_pago %}
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Referencia</span>
+          <span class="font-monospace small">{{ internamiento.cuenta.referencia_pago }}</span>
+        </div>
+        {% endif %}
+        {% if internamiento.cuenta.cobrado_por %}
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Cobrado por</span>
+          <span>{{ internamiento.cuenta.cobrado_por.nombre_completo }}</span>
+        </div>
+        {% endif %}
+        {% endif %}
+
+        {% if internamiento.estado == 'abierto' and internamiento.cuenta.estado == 'abierta' and current_user.has_permission('edit_encounter') %}
+        <div class="mt-3">
+          <button type="button" class="btn btn-sm btn-primary w-100"
+                  data-bs-toggle="modal" data-bs-target="#modalCargo">
+            <i class="bi bi-plus-circle me-1"></i>Agregar cargo
+          </button>
+        </div>
+        {% endif %}
+
+        {% if current_user.has_permission('generate_bill') %}
+        <div class="mt-2">
+          <a href="{{ url_for('internamientos.cuenta_pdf', internamiento_id=internamiento.id) }}"
+             target="_blank"
+             class="btn btn-sm btn-outline-secondary w-100">
+            <i class="bi bi-printer me-1"></i>Imprimir cuenta
+          </a>
+        </div>
+        {% endif %}
+
+        {% if internamiento.cuenta.estado == 'cerrada' and current_user.has_permission('generate_bill') %}
+        <div class="mt-3">
+          <button type="button" class="btn btn-sm btn-success w-100"
+                  data-bs-toggle="modal" data-bs-target="#modalPago">
+            <i class="bi bi-cash-coin me-1"></i>Cobrar — ${{ '%.2f'|format(internamiento.cuenta.total|float) }}
+          </button>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <p class="text-muted">Sin cuenta asociada.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}{# /puede_ver_cuenta #}
+
+  <!-- Datos del paciente (resumen) -->
+  <div class="col-md-8">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-person me-2"></i>Resumen del paciente</div>
+      <div class="card-body">
+        <div class="row">
+          <div class="col-sm-4 text-muted">Nombre</div>
+          <div class="col-sm-8 fw-semibold">{{ internamiento.patient.nombre_completo }}</div>
+          <div class="col-sm-4 text-muted mt-2">Edad</div>
+          <div class="col-sm-8 mt-2">{{ internamiento.patient.edad ~ ' años' if internamiento.patient.edad else '—' }}</div>
+          <div class="col-sm-4 text-muted mt-2">Tipo de sangre</div>
+          <div class="col-sm-8 mt-2">{{ internamiento.patient.tipo_sangre or '—' }}</div>
+          <div class="col-sm-4 text-muted mt-2">Antecedentes</div>
+          <div class="col-sm-8 mt-2">{{ internamiento.patient.antecedentes_medicos or '—' }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Solicitud de medicamento (enfermería) -->
+  {% if current_user.has_permission('solicitar_medicamento') %}
+  <div class="col-12">
+    <div class="card" style="border-color:#0d6efd;">
+      <div class="card-header d-flex justify-content-between align-items-center"
+           style="background:#0d6efd; color:#fff;">
+        <span><i class="bi bi-capsule me-2"></i>Solicitar medicamentos a farmacia</span>
+        <button class="btn btn-sm btn-light" type="button"
+                data-bs-toggle="collapse" data-bs-target="#formSolicitud">
+          <i class="bi bi-plus-lg me-1"></i>Crear solicitud
+        </button>
+      </div>
+
+      <!-- Formulario para agregar un ítem a la lista local -->
+      <div class="collapse" id="formSolicitud">
+        <div class="card-body border-bottom pb-3" style="overflow:visible;">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Medicamento / Insumo <span class="text-danger">*</span></label>
+              <div class="position-relative">
+                <input type="text" id="sol-medicamento" class="form-control form-control-sm"
+                       placeholder="Buscar en catálogo..." autocomplete="off">
+                <div id="sol-dropdown"
+                     class="list-group shadow position-absolute w-100 d-none"
+                     style="z-index:9999; max-height:220px; overflow-y:auto; font-size:.85rem; top:100%; left:0;"></div>
+              </div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Cantidad <span class="text-danger">*</span></label>
+              <input type="text" id="sol-cantidad" class="form-control form-control-sm"
+                     placeholder="Ej. 2 amp">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Notas</label>
+              <input type="text" id="sol-notas" class="form-control form-control-sm"
+                     placeholder="Indicaciones, hora, etc.">
+            </div>
+            <div class="col-md-2">
+              <button type="button" class="btn btn-sm btn-outline-info w-100" id="btn-agregar-sol"
+                      title="Agregar a la lista">
+                <i class="bi bi-plus-lg me-1"></i>Agregar
+              </button>
+            </div>
+          </div>
+          <div id="sol-error" class="text-danger small mt-1" style="display:none;">
+            Medicamento y cantidad son obligatorios.
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista de ítems pendientes de enviar -->
+      <div id="sol-lista-wrap" style="display:none;">
+        <div class="card-body pt-2 pb-1">
+          <p class="small fw-semibold text-muted mb-2">
+            <i class="bi bi-cart me-1"></i>Lista para enviar a farmacia:
+          </p>
+          <ul class="list-group list-group-flush mb-2" id="sol-lista"></ul>
+          <div class="d-flex justify-content-end gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-limpiar-sol">
+              <i class="bi bi-x-lg me-1"></i>Limpiar lista
+            </button>
+            <button type="button" class="btn btn-sm btn-info" id="btn-enviar-sol">
+              <i class="bi bi-send me-1"></i>Enviar solicitud a farmacia
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Historial de solicitudes ya enviadas -->
+      {% set solic_recientes = internamiento.solicitudes_medicamento.limit(10).all() %}
+      {% if solic_recientes %}
+      <ul class="list-group list-group-flush">
+        {% for s in solic_recientes %}
+        <li class="list-group-item py-2 small">
+          {% set badge_map = {'pendiente':'warning text-dark','aprobada':'primary','entregada':'success','rechazada':'danger'} %}
+          <span class="badge bg-{{ badge_map.get(s.estado,'secondary') }} me-2">{{ s.estado }}</span>
+          <strong>{{ s.medicamento }}</strong> · {{ s.cantidad }}
+          <span class="text-muted ms-2">{{ s.created_at | local_dt }}</span>
+          {% if s.respuesta %}
+          <span class="text-muted ms-2">— {{ s.respuesta }}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Toast de confirmación -->
+  <div class="position-fixed bottom-0 end-0 p-3" style="z-index:1100">
+    <div id="sol-toast" class="toast align-items-center text-bg-success border-0" role="alert">
+      <div class="d-flex">
+        <div class="toast-body" id="sol-toast-msg">
+          <i class="bi bi-check-circle me-2"></i>Solicitud enviada exitosamente.
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const CSRF     = '{{ csrf_token() }}';
+    const URL_BASE = '{{ url_for("solicitudes.nueva", internamiento_id=internamiento.id) }}';
+    let lista = [];
+
+    // Bootstrap collapse tiene overflow:hidden — quitarlo cuando está abierto
+    // para que el dropdown de autocomplete no quede cortado
+    const collapseEl = document.getElementById('formSolicitud');
+    collapseEl.addEventListener('shown.bs.collapse', () => collapseEl.style.overflow = 'visible');
+    collapseEl.addEventListener('hide.bs.collapse',  () => collapseEl.style.overflow = '');
+
+    const inputMed  = document.getElementById('sol-medicamento');
+    const inputCant = document.getElementById('sol-cantidad');
+    const inputNot  = document.getElementById('sol-notas');
+    const listaEl   = document.getElementById('sol-lista');
+    const listaWrap = document.getElementById('sol-lista-wrap');
+    const errorEl   = document.getElementById('sol-error');
+    const dropdown  = document.getElementById('sol-dropdown');
+    const API_PROD  = "{{ url_for('internamientos.api_productos') }}";
+
+    // ── Autocomplete medicamento (solo catálogo) ──────────────────────
+    let acTimer;
+    let medSeleccionado = false;  // true solo si el usuario escogió del dropdown
+
+    function marcarNoSeleccionado() {
+      medSeleccionado = false;
+      inputMed.classList.remove('is-valid');
+      inputMed.classList.add('is-invalid');
+    }
+    let productoIdSeleccionado = '';
+    function marcarSeleccionado(nombre, productoId) {
+      inputMed.value = nombre;
+      productoIdSeleccionado = productoId || '';
+      medSeleccionado = true;
+      inputMed.classList.remove('is-invalid');
+      inputMed.classList.add('is-valid');
+      dropdown.classList.add('d-none');
+      inputCant.focus();
+    }
+
+    inputMed.addEventListener('input', function () {
+      medSeleccionado = false;
+      inputMed.classList.remove('is-valid', 'is-invalid');
+      clearTimeout(acTimer);
+      const q = this.value.trim();
+      if (q.length < 2) { dropdown.classList.add('d-none'); return; }
+      acTimer = setTimeout(() => {
+        fetch(API_PROD + '?q=' + encodeURIComponent(q))
+          .then(r => r.json())
+          .then(items => {
+            dropdown.innerHTML = '';
+            if (!items.length) {
+              const li = document.createElement('div');
+              li.className = 'list-group-item text-muted small py-1 px-2';
+              li.textContent = 'Sin resultados en catálogo.';
+              dropdown.appendChild(li);
+              dropdown.classList.remove('d-none');
+              return;
+            }
+            items.forEach(p => {
+              const a = document.createElement('button');
+              a.type = 'button';
+              a.className = 'list-group-item list-group-item-action py-1 px-2';
+              a.dataset.nombre = p.nombre;
+              a.dataset.id = p.id;
+              a.innerHTML = `<span class="fw-semibold">${p.nombre}</span>`
+                + (p.familia ? ` <span class="text-muted small ms-1">${p.familia}</span>` : '')
+                + (p.codigo  ? ` <span class="font-monospace text-muted small ms-1">${p.codigo}</span>` : '');
+              a.addEventListener('mousedown', e => {
+                e.preventDefault();
+                marcarSeleccionado(p.nombre, p.id);
+              });
+              dropdown.appendChild(a);
+            });
+            dropdown.classList.remove('d-none');
+          });
+      }, 200);
+    });
+    inputMed.addEventListener('blur', () => {
+      setTimeout(() => dropdown.classList.add('d-none'), 150);
+      if (inputMed.value.trim() && !medSeleccionado) marcarNoSeleccionado();
+    });
+    inputMed.addEventListener('focus', () => {
+      medSeleccionado = false;
+      inputMed.classList.remove('is-valid', 'is-invalid');
+      if (inputMed.value.trim().length >= 2) inputMed.dispatchEvent(new Event('input'));
+    });
+
+    function renderLista() {
+      listaEl.innerHTML = '';
+      lista.forEach((item, idx) => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item py-1 d-flex justify-content-between align-items-center';
+        li.innerHTML = `
+          <span>
+            <strong>${item.medicamento}</strong> &nbsp;·&nbsp; ${item.cantidad}
+            ${item.notas ? `<span class="text-muted ms-1 small">— ${item.notas}</span>` : ''}
+          </span>
+          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" data-idx="${idx}">
+            <i class="bi bi-x"></i>
+          </button>`;
+        listaEl.appendChild(li);
+      });
+      listaWrap.style.display = lista.length ? '' : 'none';
+
+      // Botones de eliminar
+      listaEl.querySelectorAll('[data-idx]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          lista.splice(parseInt(this.dataset.idx), 1);
+          renderLista();
+        });
+      });
+    }
+
+    document.getElementById('btn-agregar-sol').addEventListener('click', function () {
+      const med  = inputMed.value.trim();
+      const cant = inputCant.value.trim();
+      if (!med || !cant || !medSeleccionado) {
+        errorEl.style.display = '';
+        errorEl.textContent = !medSeleccionado && med
+          ? 'Selecciona un concepto del catálogo.'
+          : 'Medicamento y cantidad son obligatorios.';
+        return;
+      }
+      errorEl.style.display = 'none';
+      lista.push({ medicamento: med, cantidad: cant,
+                   producto_id: productoIdSeleccionado, notas: inputNot.value.trim() });
+      renderLista();
+      // Limpiar campos
+      inputMed.value = ''; inputCant.value = ''; inputNot.value = '';
+      inputMed.classList.remove('is-valid', 'is-invalid');
+      medSeleccionado = false; productoIdSeleccionado = '';
+      inputMed.focus();
+    });
+
+    // Navegación por teclado en el dropdown
+    inputMed.addEventListener('keydown', e => {
+      const items = [...dropdown.querySelectorAll('button.list-group-item-action')];
+      const visible = !dropdown.classList.contains('d-none') && items.length;
+      if (e.key === 'ArrowDown' && visible) {
+        e.preventDefault();
+        const focused = dropdown.querySelector('.active');
+        const next = focused ? (items[items.indexOf(focused) + 1] || items[0]) : items[0];
+        if (focused) focused.classList.remove('active');
+        next.classList.add('active');
+        next.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp' && visible) {
+        e.preventDefault();
+        const focused = dropdown.querySelector('.active');
+        const prev = focused ? (items[items.indexOf(focused) - 1] || items[items.length - 1]) : items[items.length - 1];
+        if (focused) focused.classList.remove('active');
+        prev.classList.add('active');
+        prev.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const focused = dropdown.querySelector('.active');
+        if (focused && visible) { marcarSeleccionado(focused.dataset.nombre, focused.dataset.id); }
+        else { inputCant.focus(); }
+      } else if (e.key === 'Escape' && visible) {
+        dropdown.classList.add('d-none');
+      }
+    });
+    // Enter en cantidad agrega ítem
+    inputCant.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-agregar-sol').click(); } });
+
+    document.getElementById('btn-limpiar-sol').addEventListener('click', function () {
+      lista = []; renderLista();
+    });
+
+    document.getElementById('btn-enviar-sol').addEventListener('click', async function () {
+      if (!lista.length) return;
+      const btn = this;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando...';
+
+      let enviados = 0;
+      for (const item of lista) {
+        const fd = new FormData();
+        fd.append('csrf_token', CSRF);
+        fd.append('medicamento',  item.medicamento);
+        fd.append('cantidad',     item.cantidad);
+        fd.append('producto_id',  item.producto_id || '');
+        fd.append('notas',        item.notas);
+        try {
+          const resp = await fetch(URL_BASE, { method: 'POST', body: fd, redirect: 'manual' });
+          if (resp.ok || resp.type === 'opaqueredirect') enviados++;
+        } catch(e) { /* continuar */ }
+      }
+
+      lista = [];
+      renderLista();
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-send me-1"></i>Enviar solicitud a farmacia';
+
+      const msg = enviados > 1
+        ? `<i class="bi bi-check-circle me-2"></i>${enviados} solicitudes enviadas exitosamente.`
+        : '<i class="bi bi-check-circle me-2"></i>Solicitud enviada exitosamente.';
+      document.getElementById('sol-toast-msg').innerHTML = msg;
+      new bootstrap.Toast(document.getElementById('sol-toast'), {delay: 4000}).show();
+
+      // Recargar historial tras 1.5s para que aparezcan los nuevos
+      setTimeout(() => location.reload(), 1500);
+    });
+  })();
+  </script>
+  {% endif %}
+
+  <!-- Expediente médico -->
+  <div class="col-12">
+    <div class="card border-primary">
+      <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+          <h6 class="fw-bold mb-1">
+            <i class="bi bi-folder2-open me-2 text-primary"></i>Expediente médico
+          </h6>
+          {% if internamiento.expediente %}
+          <span class="font-monospace text-muted">{{ internamiento.expediente.numero }}</span>
+          {% else %}
+          <span class="text-muted small">Sin expediente asociado</span>
+          {% endif %}
+        </div>
+        {% if internamiento.expediente %}
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{{ url_for('expediente.hub', expediente_id=internamiento.expediente.id) }}"
+             class="btn btn-primary">
+            <i class="bi bi-folder2-open me-1"></i>Ver expediente completo
+          </a>
+          <a href="{{ url_for('expediente.expediente_esqueleto_pdf', expediente_id=internamiento.expediente.id) }}"
+             target="_blank" class="btn btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir expediente en blanco
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Notas de ingreso -->
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-door-open me-2"></i>Ingreso</div>
+      <div class="card-body">
+        <p class="text-muted small mb-1">Motivo</p>
+        <p>{{ internamiento.motivo_ingreso or '—' }}</p>
+        <p class="text-muted small mb-1 mt-3">Diagnóstico de ingreso</p>
+        <p>{{ internamiento.diagnostico_ingreso or '—' }}</p>
+        <p class="text-muted small mb-1 mt-3">Notas clínicas</p>
+        <p class="mb-0">{{ internamiento.notas_clinicas or '—' }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notas de egreso (si está cerrado) -->
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-box-arrow-right me-2"></i>Egreso</div>
+      <div class="card-body">
+        {% if internamiento.estado == 'cerrado' %}
+        <p class="text-muted small mb-1">Diagnóstico de egreso</p>
+        <p>{{ internamiento.diagnostico_egreso or '—' }}</p>
+        <p class="text-muted small mb-1 mt-3">Procedimiento realizado</p>
+        <p>{{ internamiento.procedimiento_realizado or '—' }}</p>
+        <p class="text-muted small mb-1 mt-3">Notas de egreso</p>
+        <p class="mb-0">{{ internamiento.notas_egreso or '—' }}</p>
+        {% else %}
+        <p class="text-muted">Internamiento abierto — pendiente de egreso.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Cargos (solo roles financieros) -->
+  {% if puede_ver_cuenta %}
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="bi bi-list-ul me-2"></i>Cargos</span>
+        <div class="d-flex gap-2">
+          {% if internamiento.cuenta and current_user.has_permission('generate_bill') %}
+          <a href="{{ url_for('internamientos.cuenta_pdf', internamiento_id=internamiento.id) }}"
+             target="_blank"
+             class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-printer me-1"></i>Imprimir cuenta
+          </a>
+          {% endif %}
+          {% if internamiento.estado == 'abierto' and internamiento.cuenta and internamiento.cuenta.estado == 'abierta' and current_user.has_permission('edit_encounter') %}
+          <button type="button" class="btn btn-sm btn-primary"
+                  data-bs-toggle="modal" data-bs-target="#modalCargo">
+            <i class="bi bi-plus-circle me-1"></i>Agregar cargo
+          </button>
+          {% endif %}
+        </div>
+      </div>
+      <div class="card-body p-0">
+        {% if internamiento.cuenta %}
+        {% set puede_editar_cargos = internamiento.estado == 'abierto' and internamiento.cuenta.estado == 'abierta' and current_user.has_permission('edit_encounter') %}
+        {% set puede_descontar = internamiento.cuenta.estado == 'abierta' and current_user.has_permission('apply_discount') %}
+        {% set colspan_data = 6 + (1 if puede_descontar else 0) + (1 if puede_editar_cargos else 0) %}
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Concepto</th>
+                <th class="text-center">Cant.</th>
+                <th class="text-end">P. Unitario</th>
+                <th class="text-end">Subtotal</th>
+                <th>Notas</th>
+                <th class="text-center">Estado</th>
+                {% if puede_descontar %}<th class="text-center" title="Marcar como cortesía del hospital">Cortesía</th>{% endif %}
+                {% if puede_editar_cargos %}<th></th>{% endif %}
+              </tr>
+            </thead>
+            <tbody id="cargosBody" data-puede-editar="{{ 'si' if puede_editar_cargos else 'no' }}" data-puede-descontar="{{ 'si' if puede_descontar else 'no' }}">
+              {% for cargo in internamiento.cuenta.cargos %}
+              <tr data-cargo-id="{{ cargo.id }}"
+                  class="{{ 'table-warning text-muted' if cargo.cortesia else '' }}"
+                  style="{{ 'text-decoration: line-through; text-decoration-color: #b58a00;' if cargo.cortesia else '' }}">
+                <td>{{ cargo.descripcion }}</td>
+                <td class="text-center">
+                  {% if puede_editar_cargos %}
+                  <div class="qty-stepper d-inline-block"
+                       data-url="{{ url_for('internamientos.actualizar_cantidad_cargo', internamiento_id=internamiento.id, cargo_id=cargo.id) }}"
+                       style="text-decoration:none;">
+                    <input type="number" class="form-control form-control-sm text-center qty-val mx-auto"
+                           value="{{ cargo.cantidad }}" min="1" max="9999" inputmode="numeric"
+                           style="width:4.2rem; text-decoration:none;">
+                  </div>
+                  {% else %}{{ cargo.cantidad }}{% endif %}
+                </td>
+                <td class="text-end">${{ '%.2f'|format(cargo.precio_unitario|float) }}</td>
+                <td class="text-end fw-semibold js-subtotal">${{ '%.2f'|format(cargo.subtotal|float) }}</td>
+                <td class="small">{{ cargo.notas or '' }}</td>
+                <td class="text-center">
+                  {% if cargo.cortesia %}
+                    <span class="badge bg-warning text-dark" title="{{ cargo.cortesia_motivo or 'Cortesía del hospital' }}" style="text-decoration: none;">
+                      <i class="bi bi-gift-fill"></i> Cortesía
+                    </span>
+                  {% else %}
+                    <span class="badge bg-light text-secondary">A cobrar</span>
+                  {% endif %}
+                </td>
+                {% if puede_descontar %}
+                <td class="text-center">
+                  {% if cargo.cortesia %}
+                    <form method="POST"
+                          action="{{ url_for('internamientos.toggle_cortesia', internamiento_id=internamiento.id, cargo_id=cargo.id) }}"
+                          class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                              title="Quitar cortesía (volver a cobrar)" style="text-decoration: none;">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                      </button>
+                    </form>
+                  {% else %}
+                    <button type="button" class="btn btn-sm btn-outline-warning py-0 px-1 btn-marcar-cortesia"
+                            title="Marcar como cortesía del hospital"
+                            data-cargo-id="{{ cargo.id }}"
+                            data-cargo-desc="{{ cargo.descripcion|e }}">
+                      <i class="bi bi-gift"></i>
+                    </button>
+                  {% endif %}
+                </td>
+                {% endif %}
+                {% if puede_editar_cargos %}
+                <td>
+                  <form method="POST"
+                        action="{{ url_for('internamientos.eliminar_cargo', internamiento_id=internamiento.id, cargo_id=cargo.id) }}"
+                        onsubmit="return confirm('¿Eliminar este cargo?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" style="text-decoration: none;">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </td>
+                {% endif %}
+              </tr>
+              {% else %}
+              <tr id="filaSinCargos">
+                <td colspan="{{ colspan_data }}" class="text-muted p-3 text-center">
+                  No hay cargos registrados.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot class="table-light">
+              <tr>
+                <td colspan="3" class="text-end">Subtotal pagable</td>
+                <td class="text-end" id="subtotalPagable">${{ '%.2f'|format(internamiento.cuenta.subtotal_pagable|float) }}</td>
+                <td colspan="{{ colspan_data - 4 }}" class="small text-muted">Suma de cargos no marcados como cortesía</td>
+              </tr>
+              {% if internamiento.cuenta.total_cortesia > 0 %}
+              <tr class="text-warning-emphasis">
+                <td colspan="3" class="text-end">
+                  <i class="bi bi-gift-fill"></i> Cortesía del hospital (informativo)
+                </td>
+                <td class="text-end" id="montoCortesia">−${{ '%.2f'|format(internamiento.cuenta.total_cortesia|float) }}</td>
+                <td colspan="{{ colspan_data - 4 }}" class="small text-muted">No se cobra al paciente</td>
+              </tr>
+              {% endif %}
+              {% if internamiento.cuenta.descuento_pct and internamiento.cuenta.descuento_pct > 0 %}
+              <tr class="text-success">
+                <td colspan="3" class="text-end">
+                  Descuento ({{ '%g'|format(internamiento.cuenta.descuento_pct|float) }}%)
+                  {% if internamiento.cuenta.descuento_motivo %}
+                  <br><small class="text-muted fw-normal">{{ internamiento.cuenta.descuento_motivo }}</small>
+                  {% endif %}
+                </td>
+                <td class="text-end" id="montoDescuento">−${{ '%.2f'|format(internamiento.cuenta.descuento_monto|float) }}</td>
+                <td colspan="{{ colspan_data - 4 }}"></td>
+              </tr>
+              {% endif %}
+              <tr class="table-success">
+                <td colspan="3" class="text-end fw-bold fs-6">TOTAL A COBRAR</td>
+                <td class="text-end fw-bold fs-6" id="totalCuenta">${{ '%.2f'|format(internamiento.cuenta.total|float) }}</td>
+                <td colspan="{{ colspan_data - 4 }}"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {% if puede_descontar %}
+        <div class="border-top p-3 bg-light">
+          <form method="POST" action="{{ url_for('internamientos.aplicar_descuento', internamiento_id=internamiento.id) }}"
+                class="row g-2 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-auto">
+              <label for="descuentoPct" class="form-label small mb-0 fw-semibold">
+                <i class="bi bi-percent"></i> Descuento porcentual
+              </label>
+            </div>
+            <div class="col-auto">
+              <div class="input-group input-group-sm" style="width: 130px;">
+                <input type="number" step="0.01" min="0" max="100" id="descuentoPct" name="descuento_pct"
+                       class="form-control text-end"
+                       value="{{ '%g'|format(internamiento.cuenta.descuento_pct|float) }}">
+                <span class="input-group-text">%</span>
+              </div>
+            </div>
+            <div class="col">
+              <input type="text" name="descuento_motivo" maxlength="200"
+                     class="form-control form-control-sm"
+                     placeholder="Motivo (ej. Amigo del Dr. X, primera consulta, paquete promocional)"
+                     value="{{ internamiento.cuenta.descuento_motivo or '' }}">
+            </div>
+            <div class="col-auto">
+              <button type="submit" class="btn btn-sm btn-success">
+                <i class="bi bi-check2"></i> Aplicar
+              </button>
+            </div>
+          </form>
+          <small class="text-muted d-block mt-2">
+            <i class="bi bi-info-circle"></i>
+            El descuento se aplica solo sobre el subtotal pagable. Las cortesías ya están descontadas.
+            Los cargos eliminados o marcados como cortesía siguen en la cuenta para fines de auditoría y estadísticas.
+          </small>
+        </div>
+        {% endif %}
+
+        <div class="border-top p-3">
+          <div class="fw-semibold mb-2"><i class="bi bi-sticky me-1"></i>Notas / Observaciones</div>
+          {% if current_user.has_permission('generate_bill') %}
+          <form method="POST" action="{{ url_for('internamientos.cuenta_notas', internamiento_id=internamiento.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <textarea name="notas" rows="6" maxlength="4000"
+                      class="form-control form-control-sm"
+                      placeholder="Observaciones de la cuenta (también aparecen en el PDF)...">{{ internamiento.cuenta.notas or '' }}</textarea>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+              <small class="text-muted"><i class="bi bi-info-circle"></i> Estas notas también salen en el PDF de la cuenta.</small>
+              <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Guardar notas</button>
+            </div>
+          </form>
+          {% elif internamiento.cuenta.notas %}
+          <div class="small" style="white-space: pre-line;">{{ internamiento.cuenta.notas }}</div>
+          {% else %}
+          <p class="small text-muted mb-0">Sin notas.</p>
+          {% endif %}
+        </div>
+
+        {% else %}
+        <p class="text-muted p-3 mb-0">No hay cuenta asociada.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}{# /puede_ver_cuenta cargos #}
+
+  <!-- Metadata -->
+  <div class="col-12">
+    <small class="text-muted">
+      Registrado el {{ internamiento.created_at | local_dt }}
+      {% if internamiento.creator %} por {{ internamiento.creator.nombre_completo }}{% endif %}
+    </small>
+  </div>
+
+</div>
+
+<!-- Modal agregar cargo -->
+{% if internamiento.estado == 'abierto' and internamiento.cuenta and internamiento.cuenta.estado == 'abierta' and current_user.has_permission('edit_encounter') %}
+<div class="modal fade" id="modalCargo" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Agregar cargo</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('internamientos.nuevo_cargo', internamiento_id=internamiento.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="producto_id" id="hiddenProductoId" value="">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-semibold">Buscar producto</label>
+              <div class="position-relative">
+                <input type="text" id="buscarProducto" class="form-control" autocomplete="off"
+                       placeholder="Código o nombre del producto...">
+                <div id="autocompleteDropdown"
+                     class="list-group shadow position-absolute w-100 d-none"
+                     style="z-index:1060; max-height:260px; overflow-y:auto;"></div>
+              </div>
+              <div id="productoSeleccionado" class="mt-2 d-none">
+                <span class="badge bg-primary fs-6 py-2 px-3" id="badgeProducto"></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="btnLimpiarProducto">
+                  <i class="bi bi-x"></i> Cambiar
+                </button>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Cantidad <span class="text-danger">*</span></label>
+              {{ cargo_form.cantidad(class="form-control", id="inputCantidad") }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Precio unitario <span class="text-danger">*</span></label>
+              {{ cargo_form.precio_unitario(class="form-control", id="inputPrecio") }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Subtotal</label>
+              <input type="text" id="inputSubtotal" class="form-control" readonly placeholder="$0.00">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Notas</label>
+              {{ cargo_form.notas(class="form-control", rows=2) }}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" id="btnAgregarCargo" class="btn btn-primary" disabled>
+            <i class="bi bi-plus-circle me-1"></i>Agregar cargo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const API_URL = "{{ url_for('internamientos.api_productos') }}";
+  const CSRF    = "{{ csrf_token() }}";
+  const buscar       = document.getElementById('buscarProducto');
+  const dropdown     = document.getElementById('autocompleteDropdown');
+  const hiddenId     = document.getElementById('hiddenProductoId');
+  const badge        = document.getElementById('productoSeleccionado');
+  const badgeText    = document.getElementById('badgeProducto');
+  const btnLimpiar   = document.getElementById('btnLimpiarProducto');
+  const inputPrecio  = document.getElementById('inputPrecio');
+  const inputCantidad= document.getElementById('inputCantidad');
+  const inputSubtotal= document.getElementById('inputSubtotal');
+  const btnAgregar   = document.getElementById('btnAgregarCargo');
+
+  let debounceTimer = null;
+
+  function updateSubtotal() {
+    const precio = parseFloat(inputPrecio.value) || 0;
+    const cant   = parseInt(inputCantidad.value)  || 0;
+    inputSubtotal.value = '$' + (precio * cant).toFixed(2);
+  }
+
+  function selectProducto(p) {
+    hiddenId.value   = p.id;
+    inputPrecio.value= p.precio.toFixed(2);
+    badgeText.textContent = p.codigo + ' — ' + p.nombre;
+    badge.classList.remove('d-none');
+    buscar.classList.add('d-none');
+    dropdown.classList.add('d-none');
+    btnAgregar.disabled = false;
+    updateSubtotal();
+  }
+
+  function limpiar() {
+    hiddenId.value = '';
+    buscar.value   = '';
+    badge.classList.add('d-none');
+    buscar.classList.remove('d-none');
+    dropdown.classList.add('d-none');
+    btnAgregar.disabled = true;
+    buscar.focus();
+  }
+
+  function renderDropdown(items) {
+    dropdown.innerHTML = '';
+    if (!items.length) {
+      dropdown.innerHTML = '<div class="list-group-item text-muted small">Sin resultados</div>';
+    } else {
+      items.forEach(p => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'list-group-item list-group-item-action py-2';
+        el.innerHTML = `<span class="badge bg-secondary me-2">${p.codigo}</span>${p.nombre} <span class="float-end text-muted small">$${p.precio.toFixed(2)}</span>`;
+        el.addEventListener('mousedown', e => { e.preventDefault(); selectProducto(p); });
+        dropdown.appendChild(el);
+      });
+    }
+    dropdown.classList.remove('d-none');
+  }
+
+  buscar.addEventListener('input', function () {
+    clearTimeout(debounceTimer);
+    const q = this.value.trim();
+    if (q.length < 1) { dropdown.classList.add('d-none'); return; }
+    debounceTimer = setTimeout(() => {
+      fetch(API_URL + '?q=' + encodeURIComponent(q))
+        .then(r => r.json())
+        .then(renderDropdown);
+    }, 200);
+  });
+
+  buscar.addEventListener('blur', () => setTimeout(() => dropdown.classList.add('d-none'), 150));
+  buscar.addEventListener('focus', () => { if (buscar.value.trim()) buscar.dispatchEvent(new Event('input')); });
+
+  btnLimpiar.addEventListener('click', limpiar);
+  inputPrecio.addEventListener('input', updateSubtotal);
+  inputCantidad.addEventListener('input', updateSubtotal);
+
+  document.getElementById('modalCargo').addEventListener('shown.bs.modal', limpiar);
+  document.getElementById('modalCargo').addEventListener('hidden.bs.modal', limpiar);
+
+  // ── AJAX: mantener modal abierto entre cargos ──
+  const formCargo = document.querySelector('#modalCargo form');
+  const tbody     = document.getElementById('cargosBody');
+  const totalEl   = document.getElementById('totalCuenta');
+  const puedeEditar = tbody && tbody.dataset.puedeEditar === 'si';
+  const puedeDescontar = tbody && tbody.dataset.puedeDescontar === 'si';
+
+  function fmt(n) { return '$' + Number(n).toFixed(2); }
+
+  function escapeHtml(s) {
+    return (s || '').replace(/[&<>"']/g,
+      c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function stepperHtml(c) {
+    return `<div class="qty-stepper d-inline-block" data-url="${c.cantidad_url}" style="text-decoration:none;">
+      <input type="number" class="form-control form-control-sm text-center qty-val mx-auto"
+             value="${c.cantidad}" min="1" max="9999" inputmode="numeric"
+             style="width:4.2rem; text-decoration:none;">
+    </div>`;
+  }
+
+  function agregarFila(c) {
+    if (!tbody) return;
+    const filaVacia = document.getElementById('filaSinCargos');
+    if (filaVacia) filaVacia.remove();
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-cargo-id', c.id);
+    const cantCell = puedeEditar ? stepperHtml(c) : `${c.cantidad}`;
+    const estadoCell = `<td class="text-center"><span class="badge bg-light text-secondary">A cobrar</span></td>`;
+    const cortesiaCell = puedeDescontar ? `
+      <td class="text-center">
+        <button type="button" class="btn btn-sm btn-outline-warning py-0 px-1 btn-marcar-cortesia"
+                title="Marcar como cortesía del hospital"
+                data-cargo-id="${c.id}" data-cargo-desc="${escapeHtml(c.descripcion)}">
+          <i class="bi bi-gift"></i>
+        </button>
+      </td>` : '';
+    const accion = puedeEditar ? `
+      <td>
+        <form method="POST" action="${c.eliminar_url}"
+              onsubmit="return confirm('¿Eliminar este cargo?')">
+          <input type="hidden" name="csrf_token" value="${escapeHtml(c.csrf_token)}">
+          <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      </td>` : '';
+    tr.innerHTML = `
+      <td>${escapeHtml(c.descripcion)}</td>
+      <td class="text-center">${cantCell}</td>
+      <td class="text-end">${fmt(c.precio_unitario)}</td>
+      <td class="text-end fw-semibold js-subtotal">${fmt(c.subtotal)}</td>
+      <td class="text-muted small">${escapeHtml(c.notas)}</td>
+      ${estadoCell}
+      ${cortesiaCell}
+      ${accion}`;
+    tbody.appendChild(tr);
+  }
+
+  function mostrarToast(msg, variant) {
+    variant = variant || 'success';
+    let c = document.getElementById('toastContainer');
+    if (!c) {
+      c = document.createElement('div');
+      c.id = 'toastContainer';
+      c.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+      c.style.zIndex = 1080;
+      document.body.appendChild(c);
+    }
+    const t = document.createElement('div');
+    t.className = 'toast align-items-center text-bg-' + variant + ' border-0';
+    t.setAttribute('role', 'alert');
+    t.innerHTML = `<div class="d-flex">
+      <div class="toast-body">${escapeHtml(msg)}</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto"
+              data-bs-dismiss="toast"></button></div>`;
+    c.appendChild(t);
+    new bootstrap.Toast(t, { delay: 2000 }).show();
+    t.addEventListener('hidden.bs.toast', () => t.remove());
+  }
+
+  function mostrarErrorModal(msg) {
+    let box = document.getElementById('cargoModalError');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'cargoModalError';
+      box.className = 'alert alert-danger mb-3';
+      formCargo.querySelector('.modal-body').prepend(box);
+    }
+    box.textContent = msg;
+  }
+  function limpiarError() {
+    const box = document.getElementById('cargoModalError');
+    if (box) box.remove();
+  }
+
+  if (formCargo) {
+    formCargo.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      limpiarError();
+      btnAgregar.disabled = true;
+      try {
+        const resp = await fetch(formCargo.action, {
+          method: 'POST',
+          body: new FormData(formCargo),
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          mostrarErrorModal(data.error || 'No se pudo agregar el cargo.');
+          btnAgregar.disabled = false;
+          return;
+        }
+        agregarFila(data.cargo);
+        if (totalEl) totalEl.textContent = fmt(data.total);
+        mostrarToast(`Cargo agregado: ${data.cargo.descripcion}`);
+        limpiar();  // reset form + foco al buscador (ya existe)
+      } catch (err) {
+        mostrarErrorModal('Error de red al guardar.');
+        btnAgregar.disabled = false;
+      }
+    });
+  }
+
+  // ── Stepper de cantidad por renglón (flechitas −/+) ──
+  const subtotalPagableEl = document.getElementById('subtotalPagable');
+  const montoCortesiaEl   = document.getElementById('montoCortesia');
+  const montoDescuentoEl  = document.getElementById('montoDescuento');
+  const commitTimers = new WeakMap();
+
+  async function commitCantidad(stepper) {
+    const input = stepper.querySelector('.qty-val');
+    let val = parseInt(input.value, 10);
+    if (isNaN(val) || val < 1) val = 1;
+    if (val > 9999) val = 9999;
+    input.value = val;
+
+    const fd = new FormData();
+    fd.append('cantidad', val);
+    fd.append('csrf_token', CSRF);
+    stepper.classList.add('opacity-50');
+    try {
+      const resp = await fetch(stepper.dataset.url, {
+        method: 'POST', body: fd,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        mostrarToast(data.error || 'No se pudo actualizar la cantidad.', 'danger');
+        return;
+      }
+      const tr = stepper.closest('tr');
+      const subCell = tr && tr.querySelector('.js-subtotal');
+      if (subCell) subCell.textContent = fmt(data.cargo.subtotal);
+      if (subtotalPagableEl) subtotalPagableEl.textContent = fmt(data.totales.subtotal_pagable);
+      if (montoCortesiaEl)   montoCortesiaEl.textContent   = '−' + fmt(data.totales.total_cortesia);
+      if (montoDescuentoEl)  montoDescuentoEl.textContent  = '−' + fmt(data.totales.descuento_monto);
+      if (totalEl)           totalEl.textContent           = fmt(data.totales.total);
+    } catch (err) {
+      mostrarToast('Error de red al actualizar la cantidad.', 'danger');
+    } finally {
+      stepper.classList.remove('opacity-50');
+    }
+  }
+
+  function scheduleCommit(stepper) {
+    clearTimeout(commitTimers.get(stepper));
+    commitTimers.set(stepper, setTimeout(() => commitCantidad(stepper), 350));
+  }
+
+  if (tbody && puedeEditar) {
+    // Flechas integradas del input number + edición manual.
+    // 'input' (debounced) cubre clic en las flechas y tecleo; 'change' confirma al salir.
+    tbody.addEventListener('input', function (e) {
+      const input = e.target.closest('.qty-val');
+      if (!input) return;
+      scheduleCommit(input.closest('.qty-stepper'));
+    });
+    tbody.addEventListener('change', function (e) {
+      const input = e.target.closest('.qty-val');
+      if (!input) return;
+      const stepper = input.closest('.qty-stepper');
+      clearTimeout(commitTimers.get(stepper));
+      commitCantidad(stepper);
+    });
+    tbody.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.closest('.qty-val')) {
+        e.preventDefault();
+        e.target.blur();
+      }
+    });
+  }
+})();
+</script>
+{% endif %}
+
+<!-- Modal de pago -->
+{% if internamiento.cuenta and internamiento.cuenta.estado == 'cerrada' and current_user.has_permission('generate_bill') %}
+<div class="modal fade" id="modalPago" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-cash-coin me-2"></i>Registrar pago</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('internamientos.pagar_cuenta', internamiento_id=internamiento.id) }}">
+        {{ pago_form.hidden_tag() }}
+        <div class="modal-body">
+          <div class="alert alert-success py-2 text-center mb-3">
+            <span class="fw-bold fs-5">Total a cobrar: ${{ '%.2f'|format(internamiento.cuenta.total|float) }}</span>
+          </div>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ pago_form.fecha_pago.label.text }} <span class="text-danger">*</span></label>
+              {{ pago_form.fecha_pago(class="form-control") }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ pago_form.metodo_pago.label.text }} <span class="text-danger">*</span></label>
+              {{ pago_form.metodo_pago(class="form-select") }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ pago_form.referencia_pago.label.text }}</label>
+              {{ pago_form.referencia_pago(class="form-control", placeholder="Opcional") }}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-check-circle me-1"></i>Confirmar pago
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Modal de egreso -->
+{% if internamiento.estado == 'abierto' and current_user.has_permission('edit_encounter') %}
+<div class="modal fade" id="modalEgreso" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-box-arrow-right me-2"></i>Registrar egreso</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('internamientos.cerrar_internamiento', internamiento_id=internamiento.id) }}">
+        {{ egreso_form.hidden_tag() }}
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">{{ egreso_form.fecha_egreso.label.text }} <span class="text-danger">*</span></label>
+              {{ egreso_form.fecha_egreso(class="form-control") }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ egreso_form.diagnostico_egreso.label.text }}</label>
+              {{ egreso_form.diagnostico_egreso(class="form-control", rows=2) }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ egreso_form.procedimiento_realizado.label.text }}</label>
+              {{ egreso_form.procedimiento_realizado(class="form-control", rows=2) }}
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ egreso_form.notas_egreso.label.text }}</label>
+              {{ egreso_form.notas_egreso(class="form-control", rows=2) }}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">
+            <i class="bi bi-box-arrow-right me-1"></i>Confirmar egreso
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if current_user.has_role('admin') %}
+<div class="modal fade" id="modalEliminarInternamiento" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content border-danger">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle me-2"></i>Eliminar internamiento</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>Estás a punto de eliminar <strong>permanentemente</strong> el internamiento de:</p>
+        <p class="fw-bold fs-5">{{ internamiento.patient.nombre_completo }}</p>
+        {% if internamiento.expediente %}
+        <p class="text-muted small">Expediente <strong>{{ internamiento.expediente.numero }}</strong> y todos sus documentos clínicos serán eliminados.</p>
+        {% endif %}
+        <div class="alert alert-danger mb-0">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          Esta acción <strong>no se puede deshacer</strong>. Se eliminarán el expediente, consentimientos, notas clínicas, solicitudes y cuenta.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <form method="POST"
+              action="{{ url_for('internamientos.eliminar_internamiento', internamiento_id=internamiento.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger">
+            <i class="bi bi-trash me-1"></i>Eliminar permanentemente
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ── Modal: marcar cortesía con motivo opcional ─────────────────────────────#}
+{% if internamiento.cuenta and internamiento.cuenta.estado == 'abierta' and current_user.has_permission('apply_discount') %}
+<div class="modal fade" id="modalCortesia" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" id="formCortesia" action="">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-content border-warning">
+        <div class="modal-header bg-warning text-dark">
+          <h5 class="modal-title"><i class="bi bi-gift me-2"></i>Marcar como cortesía</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small mb-2">
+            El cargo <b id="cortesiaConceptoLabel">—</b> dejará de cobrarse,
+            pero <b>seguirá apareciendo</b> en la cuenta (tachado y desglosado en el PDF).
+            Esto mantiene tus estadísticas de uso reales.
+          </p>
+          <label class="form-label small fw-semibold">Motivo (opcional)</label>
+          <input type="text" name="cortesia_motivo" maxlength="200"
+                 class="form-control"
+                 placeholder="Ej. Cortesía Dr. X · Promoción · Reposición por error">
+          <small class="text-muted">Aparece como tooltip en la cuenta y al pie del PDF.</small>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">
+            <i class="bi bi-gift-fill me-1"></i>Marcar como cortesía
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function() {
+    const CORTESIA_URL_TPL = "{{ url_for('internamientos.toggle_cortesia',
+                                         internamiento_id=internamiento.id,
+                                         cargo_id='__CARGO_ID__') }}";
+
+    function abrirCortesiaModal(cargoId, descripcion) {
+        const form = document.getElementById('formCortesia');
+        form.action = CORTESIA_URL_TPL.replace('__CARGO_ID__', cargoId);
+        document.getElementById('cortesiaConceptoLabel').textContent = descripcion;
+        form.querySelector('input[name="cortesia_motivo"]').value = '';
+        new bootstrap.Modal(document.getElementById('modalCortesia')).show();
+    }
+
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('.btn-marcar-cortesia');
+        if (!btn) return;
+        e.preventDefault();
+        abrirCortesiaModal(btn.dataset.cargoId, btn.dataset.cargoDesc);
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

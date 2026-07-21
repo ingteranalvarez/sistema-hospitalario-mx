@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}Internamientos — {{ hms_org_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.room-card {
+  transition: box-shadow .15s, opacity .15s;
+  min-height: 140px;
+}
+.room-card.ocupado {
+  border-color: var(--brand-blue) !important;
+  box-shadow: 0 2px 8px rgba(13,110,253,.18);
+}
+.room-card.libre {
+  opacity: .45;
+  border-color: #ced4da !important;
+}
+.room-card.libre:hover { opacity: .6; }
+.room-icon { font-size: 1.6rem; }
+.room-num  { font-size: 1.05rem; font-weight: 700; }
+.room-tag  { font-size: 0.6rem; letter-spacing:.04em; text-transform:uppercase;
+             color:#6c757d; }
+.room-patient { font-size: .82rem; font-weight: 600; line-height:1.3; }
+.room-doctor  { font-size: .68rem; color:#6c757d; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-clipboard2-pulse me-2" style="color: var(--brand-blue);"></i>Internamientos
+  </h2>
+  <div class="d-flex align-items-center gap-2">
+    {# Toggle vista #}
+    <div class="btn-group btn-group-sm">
+      <a href="{{ url_for('internamientos.list_internamientos', vista='habitaciones', q=q, estado=estado) }}"
+         class="btn {{ 'btn-brand' if vista == 'habitaciones' else 'btn-outline-secondary' }}">
+        <i class="bi bi-grid-3x3-gap me-1"></i>Habitaciones
+      </a>
+      <a href="{{ url_for('internamientos.list_internamientos', vista='lista', q=q, estado=estado) }}"
+         class="btn {{ 'btn-brand' if vista == 'lista' else 'btn-outline-secondary' }}">
+        <i class="bi bi-list-ul me-1"></i>Lista
+      </a>
+    </div>
+    {% if current_user.has_permission('create_encounter') %}
+    <button type="button" class="btn btn-brand btn-sm"
+            data-bs-toggle="modal" data-bs-target="#modalSeleccionarPaciente">
+      <i class="bi bi-plus-lg me-1"></i>Nuevo
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+{% if vista == 'habitaciones' %}
+{# ─────────────────────────── VISTA HABITACIONES ──────────────────────────── #}
+
+{# --- HABITACIONES --- #}
+<h6 class="text-uppercase text-muted fw-semibold mb-3" style="letter-spacing:.06em; font-size:.75rem;">
+  <i class="bi bi-building me-1"></i>Habitaciones
+</h6>
+<div class="row g-3 mb-4">
+  {% for room in rooms if room.seccion == 'hab' %}
+  {% set intern = room.internamiento %}
+  <div class="col-6 col-sm-4 col-md-3 col-xl-2">
+    <div class="card room-card h-100 text-center p-2 {{ 'ocupado' if intern else 'libre' }}">
+      <div class="pt-2">
+        {% if room.tipo == 'suite' %}
+        <i class="bi bi-gem room-icon {{ 'text-warning' if intern else 'text-secondary' }}"></i>
+        {% else %}
+        <i class="bi bi-house room-icon {{ 'text-primary' if intern else 'text-secondary' }}"></i>
+        {% endif %}
+      </div>
+      <div class="room-num mt-1">Hab. {{ room.numero }}</div>
+      {% if room.nota %}
+      <div class="room-tag">{{ room.nota }}</div>
+      {% endif %}
+
+      {% if intern %}
+      <hr class="my-2">
+      <div class="room-patient px-1">{{ intern.patient.nombre_completo }}</div>
+      {% if intern.medico %}
+      <div class="room-doctor">Dr. {{ intern.medico.nombre_completo }}</div>
+      {% endif %}
+      <a href="{{ url_for('internamientos.detalle_internamiento', internamiento_id=intern.id) }}"
+         class="btn btn-outline-primary btn-sm w-100 mt-2" style="font-size:.75rem;">
+        Ver
+      </a>
+      {% else %}
+      <div class="text-muted mt-2" style="font-size:.75rem;">Disponible</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{# --- RECUPERACIÓN --- #}
+<h6 class="text-uppercase text-muted fw-semibold mb-3" style="letter-spacing:.06em; font-size:.75rem;">
+  <i class="bi bi-activity me-1"></i>Recuperación
+</h6>
+<div class="row g-3 mb-4">
+  {% for room in rooms if room.seccion == 'rec' %}
+  {% set intern = room.internamiento %}
+  <div class="col-6 col-sm-4 col-md-3 col-xl-2">
+    <div class="card room-card h-100 text-center p-2 {{ 'ocupado' if intern else 'libre' }}"
+         {% if intern %}style="border-color:#198754 !important; box-shadow:0 2px 8px rgba(25,135,84,.18);"{% endif %}>
+      <div class="pt-2">
+        <i class="bi bi-activity room-icon {{ 'text-success' if intern else 'text-secondary' }}"></i>
+      </div>
+      <div class="room-num mt-1">Rec. {{ loop.index }}</div>
+
+      {% if intern %}
+      <hr class="my-2">
+      <div class="room-patient px-1">{{ intern.patient.nombre_completo }}</div>
+      {% if intern.medico %}
+      <div class="room-doctor">Dr. {{ intern.medico.nombre_completo }}</div>
+      {% endif %}
+      <a href="{{ url_for('internamientos.detalle_internamiento', internamiento_id=intern.id) }}"
+         class="btn btn-outline-success btn-sm w-100 mt-2" style="font-size:.75rem;">
+        Ver
+      </a>
+      {% else %}
+      <div class="text-muted mt-2" style="font-size:.75rem;">Disponible</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{# --- Sin habitación asignada --- #}
+{% if sin_hab %}
+<h6 class="text-uppercase text-muted fw-semibold mb-3" style="letter-spacing:.06em; font-size:.75rem;">
+  <i class="bi bi-question-circle me-1"></i>Sin habitación asignada
+</h6>
+<div class="row g-3 mb-4">
+  {% for intern in sin_hab %}
+  <div class="col-6 col-sm-4 col-md-3 col-xl-2">
+    <div class="card room-card h-100 text-center p-2 ocupado" style="border-color:#6c757d !important;">
+      <div class="pt-2">
+        <i class="bi bi-person-fill room-icon text-secondary"></i>
+      </div>
+      <div class="room-num mt-1 text-muted">—</div>
+      <hr class="my-2">
+      <div class="room-patient px-1">{{ intern.patient.nombre_completo }}</div>
+      <div class="room-tag">{{ intern.tipo_display }}</div>
+      {% if intern.medico %}
+      <div class="room-doctor">Dr. {{ intern.medico.nombre_completo }}</div>
+      {% endif %}
+      <a href="{{ url_for('internamientos.detalle_internamiento', internamiento_id=intern.id) }}"
+         class="btn btn-outline-secondary btn-sm w-100 mt-2" style="font-size:.75rem;">
+        Ver
+      </a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% else %}
+{# ─────────────────────────── VISTA LISTA ─────────────────────────────────── #}
+
+<form method="GET" class="mb-4">
+  <input type="hidden" name="vista" value="lista">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-sm-5 col-md-5">
+      <input type="text" name="q" class="form-control search-input"
+             placeholder="Buscar paciente..." value="{{ q }}">
+    </div>
+    <div class="col-12 col-sm-4 col-md-3">
+      <select name="estado" class="form-select">
+        <option value="">Todos los estados</option>
+        <option value="abierto" {{ 'selected' if estado == 'abierto' }}>Abiertos</option>
+        <option value="cerrado" {{ 'selected' if estado == 'cerrado' }}>Cerrados</option>
+      </select>
+    </div>
+    <div class="col-12 col-sm-auto">
+      <div class="d-flex gap-2">
+        <button class="btn btn-brand flex-grow-1 flex-sm-grow-0" type="submit">
+          <i class="bi bi-search me-1"></i>Filtrar
+        </button>
+        {% if q or estado %}
+        <a href="{{ url_for('internamientos.list_internamientos', vista='lista') }}"
+           class="btn btn-outline-secondary">Limpiar</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="card-header">
+    <i class="bi bi-list-ul me-2"></i>{{ internamientos.total }} internamiento(s)
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Ingreso</th>
+          <th>Paciente</th>
+          <th>Habitación</th>
+          <th>Tipo</th>
+          <th>Médico</th>
+          <th>Cuenta</th>
+          <th>Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in internamientos.items %}
+        <tr>
+          <td class="text-muted small">{{ i.fecha_ingreso | local_dt('%d/%m/%Y %H:%M') }}</td>
+          <td>
+            <a href="{{ url_for('patients.patient_detail', patient_id=i.patient_id) }}"
+               class="fw-semibold text-decoration-none">
+              {{ i.patient.nombre_completo }}
+            </a>
+          </td>
+          <td class="text-muted small">{{ i.numero_habitacion or '—' }}</td>
+          <td><span class="badge bg-secondary">{{ i.tipo_display }}</span></td>
+          <td class="text-muted small">{{ i.medico.nombre_completo if i.medico else '—' }}</td>
+          <td>
+            {% if i.cuenta %}
+              <span class="badge {{ 'bg-success' if i.cuenta.estado == 'abierta' else ('bg-warning text-dark' if i.cuenta.estado == 'cerrada' else 'bg-secondary') }}">
+                {{ i.cuenta.estado | title }}
+              </span>
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            <span class="badge {{ 'bg-success' if i.estado == 'abierto' else 'bg-secondary' }}">
+              {{ i.estado | title }}
+            </span>
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('internamientos.detalle_internamiento', internamiento_id=i.id) }}"
+               class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center text-muted py-4">No se encontraron internamientos.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if internamientos.pages > 1 %}
+  <div class="card-footer d-flex justify-content-center">
+    <nav><ul class="pagination mb-0">
+      {% for p in internamientos.iter_pages() %}
+        {% if p %}
+          <li class="page-item {% if p == internamientos.page %}active{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('internamientos.list_internamientos', page=p, q=q, estado=estado, vista='lista') }}">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if current_user.has_permission('create_encounter') %}
+<div class="modal fade" id="modalSeleccionarPaciente" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-person-plus me-2"></i>Nuevo internamiento — Seleccionar paciente</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="buscarPacienteInput" class="form-control form-control-lg mb-3"
+               placeholder="Buscar por nombre, apellido o CURP..." autocomplete="off">
+        <div id="resultadosPacientes" class="list-group">
+          <p class="text-muted text-center py-3">Escribe al menos 2 caracteres para buscar.</p>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <a href="{{ url_for('patients.new_patient') }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-person-plus me-1"></i>Registrar nuevo paciente
+        </a>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if current_user.has_permission('create_encounter') %}
+<script>
+(function () {
+  const input = document.getElementById('buscarPacienteInput');
+  const resultados = document.getElementById('resultadosPacientes');
+  const urlBase = '{{ url_for("internamientos.nuevo_internamiento") }}';
+  const urlBuscar = '{{ url_for("patients.buscar_json") }}';
+  let timer = null;
+
+  input.addEventListener('input', function () {
+    clearTimeout(timer);
+    const q = this.value.trim();
+    if (q.length < 2) {
+      resultados.innerHTML = '<p class="text-muted text-center py-3">Escribe al menos 2 caracteres para buscar.</p>';
+      return;
+    }
+    timer = setTimeout(() => buscar(q), 280);
+  });
+
+  function buscar(q) {
+    resultados.innerHTML = '<p class="text-muted text-center py-3"><i class="bi bi-hourglass-split me-1"></i>Buscando...</p>';
+    fetch(urlBuscar + '?q=' + encodeURIComponent(q))
+      .then(r => r.json())
+      .then(data => {
+        if (data.length === 0) {
+          resultados.innerHTML = '<p class="text-muted text-center py-3">No se encontraron pacientes.</p>';
+          return;
+        }
+        resultados.innerHTML = data.map(p => `
+          <a href="${urlBase}?paciente=${p.id}"
+             class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+            <div>
+              <span class="fw-semibold">${p.nombre}</span>
+              ${p.curp ? '<span class="text-muted small ms-2 font-monospace">' + p.curp + '</span>' : ''}
+            </div>
+            <span class="text-muted small">
+              ${p.edad ? p.edad + ' años' : ''} ${p.sexo ? ' · ' + (p.sexo === 'M' ? 'M' : 'F') : ''}
+            </span>
+          </a>`).join('');
+      });
+  }
+
+  document.getElementById('modalSeleccionarPaciente').addEventListener('shown.bs.modal', function () {
+    input.value = '';
+    resultados.innerHTML = '<p class="text-muted text-center py-3">Escribe al menos 2 caracteres para buscar.</p>';
+    input.focus();
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

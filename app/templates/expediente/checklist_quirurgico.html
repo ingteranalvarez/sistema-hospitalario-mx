@@ -1,0 +1,497 @@
+{% extends "base.html" %}
+{% block title %}Checklist quirúrgico — {{ expediente.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2 no-print">
+  <div>
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Expediente</a>
+    <h3 class="fw-bold mt-2 mb-0" style="color:var(--brand-gray);">
+      <i class="bi bi-shield-check me-2" style="color:var(--brand-blue);"></i>Autorización de marcaje quirúrgico
+      <span class="font-monospace fs-6 text-muted ms-2">{{ expediente.numero }}</span>
+    </h3>
+    <span class="text-muted small">{{ patient.nombre_completo }}</span>
+  </div>
+  {% if cl %}
+  <div class="d-flex gap-2">
+    <button onclick="window.print()" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-printer me-1"></i>Imprimir
+    </button>
+    <a href="{{ url_for('expediente.checklist_quirurgico_pdf', expediente_id=expediente.id) }}"
+       target="_blank" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Descargar PDF
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{# ── Macro radio SI/NO ── #}
+{% macro sino(name, value, opts=['SI','NO']) %}
+<div class="d-flex gap-3">
+  {% for opt in opts %}
+  <div class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="{{ name }}"
+           id="{{ name }}_{{ opt }}" value="{{ opt }}"
+           {{ 'checked' if value == opt }}>
+    <label class="form-check-label small" for="{{ name }}_{{ opt }}">{{ opt }}</label>
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+<form method="POST" class="no-print">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {# ── Encabezado ── #}
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Hora de inicio</label>
+          <input type="time" name="hora_inicio" class="form-control"
+                 value="{{ cl.hora_inicio if cl else '' }}">
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Aplica marcaje</label>
+          <div class="d-flex flex-wrap gap-3 mt-1">
+            {% for opt in ['SI', 'NO', 'FISICO', 'DOCUMENTAL'] %}
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="aplica_marcaje"
+                     id="am_{{ opt }}" value="{{ opt }}"
+                     {{ 'checked' if cl and cl.aplica_marcaje == opt }}>
+              <label class="form-check-label" for="am_{{ opt }}">{{ opt }}</label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ══ FASE 1: Antes de inducción anestésica ══ #}
+  <div class="card mb-3 border-primary">
+    <div class="card-header bg-primary text-white fw-semibold">
+      <i class="bi bi-1-circle me-2"></i>FASE 1 — Antes de la inducción anestésica
+    </div>
+    <div class="card-body">
+      <div class="row g-2 mb-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="f1_fecha_hora" class="form-control"
+                 value="{{ cl.f1_fecha_hora.strftime('%Y-%m-%dT%H:%M') if cl and cl.f1_fecha_hora else fecha_default }}">
+        </div>
+      </div>
+
+      <table class="table table-bordered table-sm align-middle">
+        <thead class="table-light">
+          <tr><th style="width:55%">Ítem</th><th style="width:25%">Verificación</th><th>Detalle</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. El paciente ha confirmado su <strong>identidad</strong></td>
+            <td>{{ sino('f1_paciente_identidad', cl.f1_paciente_identidad if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>1. El paciente ha confirmado el <strong>sitio del procedimiento</strong></td>
+            <td>{{ sino('f1_paciente_sitio', cl.f1_paciente_sitio if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>1. Cuenta con <strong>consentimiento informado</strong></td>
+            <td>{{ sino('f1_paciente_consentimiento', cl.f1_paciente_consentimiento if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>2. <strong>Marcaje del sitio quirúrgico</strong></td>
+            <td>{{ sino('f1_marcaje_sitio', cl.f1_marcaje_sitio if cl else '', ['Aplica', 'No aplica']) }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>3. Valoración pre-anestésica completa</td>
+            <td>{{ sino('f1_valoracion_preanest', cl.f1_valoracion_preanest if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>3. Premedicación anestésica indicada</td>
+            <td>{{ sino('f1_premedicacion', cl.f1_premedicacion if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>3. Vía aérea difícil identificada</td>
+            <td>{{ sino('f1_via_aerea_dificil', cl.f1_via_aerea_dificil if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>3. Identifica alergias</td>
+            <td>{{ sino('f1_identifica_alergias', cl.f1_identifica_alergias if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>3. Riesgo de hemorragia &gt;500 ml</td>
+            <td>{{ sino('f1_riesgo_hemorragia', cl.f1_riesgo_hemorragia if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>4. Equipo electromédico funcionando</td>
+            <td>{{ sino('f1_equipo_electromedico', cl.f1_equipo_electromedico if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>4. Recurso humano completo</td>
+            <td>{{ sino('f1_recurso_humano', cl.f1_recurso_humano if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>4. Instrumental completo y estéril</td>
+            <td>{{ sino('f1_instrumental_esteril', cl.f1_instrumental_esteril if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>4. Disponibilidad de acceso IV, soluciones y hemoderivados</td>
+            <td>{{ sino('f1_acceso_iv', cl.f1_acceso_iv if cl else '') }}</td>
+            <td>
+              <input type="text" name="f1_cateter_calibre" class="form-control form-control-sm"
+                     value="{{ cl.f1_cateter_calibre if cl else '' }}" placeholder="Catéter calibre">
+            </td>
+          </tr>
+          <tr>
+            <td>4. ¿Existe riesgo de enfermedad tromboembólica?</td>
+            <td>{{ sino('f1_riesgo_tromboembolico', cl.f1_riesgo_tromboembolico if cl else '') }}</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="row">
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Nombre y firma de enfermería</label>
+          <input type="text" name="f1_firma_enfermeria" class="form-control"
+                 value="{{ cl.f1_firma_enfermeria if cl else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ══ FASE 2: Tiempo fuera ══ #}
+  <div class="card mb-3 border-warning">
+    <div class="card-header bg-warning fw-semibold">
+      <i class="bi bi-2-circle me-2"></i>FASE 2 — Antes de la cirugía (Tiempo Fuera)
+    </div>
+    <div class="card-body">
+      <div class="row g-2 mb-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="f2_fecha_hora" class="form-control"
+                 value="{{ cl.f2_fecha_hora.strftime('%Y-%m-%dT%H:%M') if cl and cl.f2_fecha_hora else '' }}">
+        </div>
+      </div>
+
+      <table class="table table-bordered table-sm align-middle">
+        <thead class="table-light">
+          <tr><th style="width:55%">Ítem</th><th style="width:25%">Verificación</th><th>Detalle</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. Todos los miembros del equipo se han identificado</td>
+            <td>{{ sino('f2_equipo_identificado', cl.f2_equipo_identificado if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>2. Confirmación de identidad del paciente, sitio y procedimiento</td>
+            <td>{{ sino('f2_paciente_confirmado', cl.f2_paciente_confirmado if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>3. Cirujano: pasos críticos, duración prevista, pérdida de sangre prevista</td>
+            <td>{{ sino('f2_pasos_criticos', cl.f2_pasos_criticos if cl else '') }}</td>
+            <td>
+              <input type="text" name="f2_duracion_prevista" class="form-control form-control-sm mb-1"
+                     value="{{ cl.f2_duracion_prevista if cl else '' }}" placeholder="Duración estimada">
+              <input type="text" name="f2_perdida_sangre_prevista" class="form-control form-control-sm"
+                     value="{{ cl.f2_perdida_sangre_prevista if cl else '' }}" placeholder="Pérdida sangre prevista">
+            </td>
+          </tr>
+          <tr>
+            <td>4. Anestesiólogo: ¿el paciente presenta algún problema específico?</td>
+            <td>{{ sino('f2_problema_anestesia', cl.f2_problema_anestesia if cl else '') }}</td>
+            <td>
+              <input type="text" name="f2_problema_anestesia_detalle" class="form-control form-control-sm"
+                     value="{{ cl.f2_problema_anestesia_detalle if cl else '' }}" placeholder="Descripción">
+            </td>
+          </tr>
+          <tr>
+            <td>5. Profilaxis antibiótica en últimos 60 minutos</td>
+            <td>{{ sino('f2_antibiotico', cl.f2_antibiotico if cl else '', ['SI', 'No procede']) }}</td>
+            <td>
+              <input type="text" name="f2_antibiotico_nombre" class="form-control form-control-sm"
+                     value="{{ cl.f2_antibiotico_nombre if cl else '' }}" placeholder="Antibiótico">
+            </td>
+          </tr>
+          <tr>
+            <td>6. Enfermería confirma esterilidad — Conteo inicial</td>
+            <td colspan="2">
+              <div class="row g-2">
+                <div class="col-md-4">
+                  <label class="form-label small">Instrumental inicio/final</label>
+                  <div class="d-flex gap-1">
+                    <input type="text" name="f2_instrumental_inicio" class="form-control form-control-sm"
+                           value="{{ cl.f2_instrumental_inicio if cl else '' }}" placeholder="Inicio">
+                    <input type="text" name="f2_instrumental_final" class="form-control form-control-sm"
+                           value="{{ cl.f2_instrumental_final if cl else '' }}" placeholder="Final">
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small">Textil inicio/final</label>
+                  <div class="d-flex gap-1">
+                    <input type="text" name="f2_textil_inicio" class="form-control form-control-sm"
+                           value="{{ cl.f2_textil_inicio if cl else '' }}" placeholder="Inicio">
+                    <input type="text" name="f2_textil_final" class="form-control form-control-sm"
+                           value="{{ cl.f2_textil_final if cl else '' }}" placeholder="Final">
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small">Punzocortantes inicio/final</label>
+                  <div class="d-flex gap-1">
+                    <input type="text" name="f2_punzocortantes_inicio" class="form-control form-control-sm"
+                           value="{{ cl.f2_punzocortantes_inicio if cl else '' }}" placeholder="Inicio">
+                    <input type="text" name="f2_punzocortantes_final" class="form-control form-control-sm"
+                           value="{{ cl.f2_punzocortantes_final if cl else '' }}" placeholder="Final">
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>7. Imágenes diagnósticas disponibles</td>
+            <td>{{ sino('f2_imagenes_diagnosticas', cl.f2_imagenes_diagnosticas if cl else '', ['SI', 'No procede']) }}</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ══ FASE 3: Antes de salida ══ #}
+  <div class="card mb-3 border-success">
+    <div class="card-header bg-success text-white fw-semibold">
+      <i class="bi bi-3-circle me-2"></i>FASE 3 — Antes de que el paciente salga del quirófano
+    </div>
+    <div class="card-body">
+      <div class="row g-2 mb-3">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Fecha y hora</label>
+          <input type="datetime-local" name="f3_fecha_hora" class="form-control"
+                 value="{{ cl.f3_fecha_hora.strftime('%Y-%m-%dT%H:%M') if cl and cl.f3_fecha_hora else '' }}">
+        </div>
+      </div>
+
+      <table class="table table-bordered table-sm align-middle">
+        <thead class="table-light">
+          <tr><th style="width:55%">Ítem</th><th style="width:25%">Verificación</th><th>Detalle</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. Enfermería confirma el nombre del procedimiento realizado</td>
+            <td>{{ sino('f3_procedimiento_confirmado', cl.f3_procedimiento_confirmado if cl else '') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>2. Recuento completo: instrumental, textil y punzocortantes</td>
+            <td>{{ sino('f3_recuento_completo', cl.f3_recuento_completo if cl else '', ['SI', 'No procede']) }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>3. Muestra de patología correctamente etiquetada</td>
+            <td>{{ sino('f3_muestra_patologia', cl.f3_muestra_patologia if cl else '', ['SI', 'No hay muestra']) }}</td>
+            <td>
+              <input type="text" name="f3_muestra_detalle" class="form-control form-control-sm"
+                     value="{{ cl.f3_muestra_detalle if cl else '' }}" placeholder="Especificar">
+            </td>
+          </tr>
+          <tr>
+            <td>4. Problemas de funcionamiento de algún equipo</td>
+            <td>{{ sino('f3_mal_funcionamiento', cl.f3_mal_funcionamiento if cl else '') }}</td>
+            <td>
+              <input type="text" name="f3_mal_funcionamiento_detalle" class="form-control form-control-sm"
+                     value="{{ cl.f3_mal_funcionamiento_detalle if cl else '' }}" placeholder="¿Cuál?">
+            </td>
+          </tr>
+          <tr>
+            <td>5. El equipo revisó los cuidados clave para la recuperación del paciente</td>
+            <td>{{ sino('f3_plan_recuperacion', cl.f3_plan_recuperacion if cl else '') }}</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ── Equipo quirúrgico ── #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold"><i class="bi bi-people me-2"></i>Equipo quirúrgico</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Cirujano DR.</label>
+          <input type="text" name="firma_cirujano" class="form-control"
+                 value="{{ cl.firma_cirujano if cl else nombre_medico_default }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Anestesiología DR.</label>
+          <input type="text" name="firma_anestesiologo" class="form-control"
+                 value="{{ cl.firma_anestesiologo if cl else '' }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Instrumentista</label>
+          <input type="text" name="firma_instrumentista" class="form-control"
+                 value="{{ cl.firma_instrumentista if cl else '' }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Circulante</label>
+          <input type="text" name="firma_circulante" class="form-control"
+                 value="{{ cl.firma_circulante if cl else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2 mb-4">
+    <a href="{{ url_for('expediente.hub', expediente_id=expediente.id) }}"
+       class="btn btn-outline-secondary">Cancelar</a>
+    {% if puede_editar %}
+    <button type="submit" class="btn btn-brand px-5">
+      <i class="bi bi-floppy me-1"></i>Guardar checklist
+    </button>
+    {% else %}
+    <span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura</span>
+    {% endif %}
+  </div>
+</form>
+
+{# ── Impresión ──────────────────────────────────────────────────────────── #}
+{% if cl %}
+<div class="print-area">
+  <div class="text-center mb-4 pb-3 border-bottom">
+    <h5 class="fw-bold mb-0 text-uppercase">{{ hms_org_name }}</h5>
+    <p class="small mb-0">{{ hms_org_legal_name }} — Guadalajara, Jalisco</p>
+    <h6 class="fw-bold text-uppercase mt-2 mb-0">Autorización del Marcaje Quirúrgico</h6>
+    <p class="font-monospace small text-muted mt-1 mb-0">{{ expediente.numero }} — {{ patient.nombre_completo | upper }}</p>
+  </div>
+
+  <table style="width:100%; font-size:8pt; margin-bottom:4pt;">
+    <tr>
+      <td><b>Paciente:</b> {{ patient.nombre_completo }}</td>
+      <td><b>Fecha nac.:</b> {{ patient.fecha_nacimiento.strftime('%d/%m/%Y') if patient.fecha_nacimiento else '—' }}</td>
+      <td><b>Edad:</b> {{ patient.edad or '—' }}</td>
+    </tr>
+    <tr>
+      <td><b>Cirujano:</b> {{ cl.firma_cirujano or '—' }}</td>
+      <td><b>Anestesiólogo:</b> {{ cl.firma_anestesiologo or '—' }}</td>
+      <td><b>Aplica marcaje:</b> {{ cl.aplica_marcaje or '—' }}</td>
+    </tr>
+    <tr>
+      <td><b>Hora inicio:</b> {{ cl.hora_inicio or '—' }}</td>
+      <td colspan="2"></td>
+    </tr>
+  </table>
+
+  {% macro check_item(label, valor) %}
+  <tr>
+    <td style="border:1px solid #000; padding:2px 4px;">{{ label }}</td>
+    <td style="border:1px solid #000; padding:2px 4px; text-align:center; width:60px;">{{ valor or '' }}</td>
+  </tr>
+  {% endmacro %}
+
+  <p style="font-weight:bold; background:#eee; padding:2px 4px; margin:6pt 0 0;">
+    FASE 1 — ANTES DE LA INDUCCIÓN ANESTÉSICA
+    {% if cl.f1_fecha_hora %}<span style="font-weight:normal; font-size:8pt;"> ({{ cl.f1_fecha_hora.strftime('%H:%M') }})</span>{% endif %}
+  </p>
+  <table style="width:100%; border-collapse:collapse;">
+    {{ check_item('El paciente confirmó su identidad', cl.f1_paciente_identidad) }}
+    {{ check_item('El paciente confirmó el sitio del procedimiento', cl.f1_paciente_sitio) }}
+    {{ check_item('Cuenta con consentimiento informado', cl.f1_paciente_consentimiento) }}
+    {{ check_item('Marcaje del sitio quirúrgico', cl.f1_marcaje_sitio) }}
+    {{ check_item('Valoración pre-anestésica completa', cl.f1_valoracion_preanest) }}
+    {{ check_item('Premedicación anestésica indicada', cl.f1_premedicacion) }}
+    {{ check_item('Vía aérea difícil identificada', cl.f1_via_aerea_dificil) }}
+    {{ check_item('Identifica alergias', cl.f1_identifica_alergias) }}
+    {{ check_item('Riesgo de hemorragia >500 ml', cl.f1_riesgo_hemorragia) }}
+    {{ check_item('Equipo electromédico funcionando', cl.f1_equipo_electromedico) }}
+    {{ check_item('Recurso humano completo', cl.f1_recurso_humano) }}
+    {{ check_item('Instrumental completo y estéril', cl.f1_instrumental_esteril) }}
+    {{ check_item('Acceso IV, soluciones y hemoderivados disponibles (catéter: ' ~ (cl.f1_cateter_calibre or '—') ~ ')', cl.f1_acceso_iv) }}
+    {{ check_item('¿Riesgo de enfermedad tromboembólica?', cl.f1_riesgo_tromboembolico) }}
+  </table>
+  <p class="small mt-1">Firma enfermería: {{ cl.f1_firma_enfermeria or '' }}</p>
+
+  <p style="font-weight:bold; background:#eee; padding:2px 4px; margin:6pt 0 0;">
+    FASE 2 — TIEMPO FUERA (ANTES DE INCISIÓN)
+    {% if cl.f2_fecha_hora %}<span style="font-weight:normal; font-size:8pt;"> ({{ cl.f2_fecha_hora.strftime('%H:%M') }})</span>{% endif %}
+  </p>
+  <table style="width:100%; border-collapse:collapse;">
+    {{ check_item('Todos los miembros del equipo se han identificado', cl.f2_equipo_identificado) }}
+    {{ check_item('Confirmación de identidad del paciente, sitio y procedimiento', cl.f2_paciente_confirmado) }}
+    {{ check_item('Cirujano: pasos críticos / duración: ' ~ (cl.f2_duracion_prevista or '—') ~ ' / sangrado: ' ~ (cl.f2_perdida_sangre_prevista or '—'), cl.f2_pasos_criticos) }}
+    {{ check_item('Anestesiólogo: problema específico' ~ (': ' ~ cl.f2_problema_anestesia_detalle if cl.f2_problema_anestesia_detalle else ''), cl.f2_problema_anestesia) }}
+    {{ check_item('Profilaxis antibiótica (' ~ (cl.f2_antibiotico_nombre or '') ~ ')', cl.f2_antibiotico) }}
+    {{ check_item('Instrumental inicio/final: ' ~ (cl.f2_instrumental_inicio or '—') ~ '/' ~ (cl.f2_instrumental_final or '—') ~ ' | Textil: ' ~ (cl.f2_textil_inicio or '—') ~ '/' ~ (cl.f2_textil_final or '—') ~ ' | Punzocortantes: ' ~ (cl.f2_punzocortantes_inicio or '—') ~ '/' ~ (cl.f2_punzocortantes_final or '—'), 'Conteo') }}
+    {{ check_item('Imágenes diagnósticas disponibles', cl.f2_imagenes_diagnosticas) }}
+  </table>
+
+  <p style="font-weight:bold; background:#eee; padding:2px 4px; margin:6pt 0 0;">
+    FASE 3 — ANTES DE QUE EL PACIENTE SALGA
+    {% if cl.f3_fecha_hora %}<span style="font-weight:normal; font-size:8pt;"> ({{ cl.f3_fecha_hora.strftime('%H:%M') }})</span>{% endif %}
+  </p>
+  <table style="width:100%; border-collapse:collapse;">
+    {{ check_item('Enfermería confirma el nombre del procedimiento realizado', cl.f3_procedimiento_confirmado) }}
+    {{ check_item('Recuento completo: instrumental, textil y punzocortantes', cl.f3_recuento_completo) }}
+    {{ check_item('Muestra de patología etiquetada' ~ (': ' ~ cl.f3_muestra_detalle if cl.f3_muestra_detalle else ''), cl.f3_muestra_patologia) }}
+    {{ check_item('Problemas de equipo' ~ (': ' ~ cl.f3_mal_funcionamiento_detalle if cl.f3_mal_funcionamiento_detalle else ''), cl.f3_mal_funcionamiento) }}
+    {{ check_item('Cuidados clave para recuperación revisados por el equipo', cl.f3_plan_recuperacion) }}
+  </table>
+
+  <div class="mt-4">
+    <p class="doc-section-title">Equipo quirúrgico</p>
+    <div class="row gx-3 mt-3">
+      <div class="col-6 text-center">
+        <div class="border-top pt-2 mt-4">
+          <p class="mb-0 small fw-semibold">{{ cl.firma_cirujano or '&nbsp;' }}</p>
+          <p class="mb-0 small text-muted">Cirujano</p>
+        </div>
+      </div>
+      <div class="col-6 text-center">
+        <div class="border-top pt-2 mt-4">
+          <p class="mb-0 small fw-semibold">{{ cl.firma_anestesiologo or '&nbsp;' }}</p>
+          <p class="mb-0 small text-muted">Anestesiólogo</p>
+        </div>
+      </div>
+      <div class="col-6 text-center">
+        <div class="border-top pt-2 mt-4">
+          <p class="mb-0 small fw-semibold">{{ cl.firma_instrumentista or '&nbsp;' }}</p>
+          <p class="mb-0 small text-muted">Instrumentista</p>
+        </div>
+      </div>
+      <div class="col-6 text-center">
+        <div class="border-top pt-2 mt-4">
+          <p class="mb-0 small fw-semibold">{{ cl.firma_circulante or '&nbsp;' }}</p>
+          <p class="mb-0 small text-muted">Enfermera circulante</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.doc-section-title { font-weight: 700; text-transform: uppercase; font-size: 9pt; margin-bottom: 0.2rem; }
+@media print {
+  .no-print, nav, .sidebar, header, footer { display: none !important; }
+  .print-area { display: block !important; padding: 0; margin: 0; }
+  body { font-size: 9pt; }
+}
+.print-area { display: none; }
+</style>
+{% endblock %}

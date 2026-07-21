@@ -1,0 +1,155 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Hoja de Anestesiología{% endblock %}
+{% block doc_tipo %}Hoja de Anestesiología{% endblock %}
+{% block doc_name_footer %}Hoja de Anestesiología{% endblock %}
+
+{% block extra_styles %}
+.anest-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+  margin-bottom: 8pt;
+}
+.anest-table td, .anest-table th {
+  border: 1px solid #000;
+  padding: 3pt 5pt;
+  vertical-align: middle;
+}
+.anest-table th {
+  background: #eee;
+  text-align: center;
+  font-size: 8.5pt;
+}
+.section-title {
+  font-weight: bold;
+  background: #dde8f5;
+  padding: 2pt 5pt;
+  border: 1px solid #bbb;
+  font-size: 8.5pt;
+  margin-bottom: 0;
+}
+.blank-row { height: 18pt; }
+{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>Edad:</b> {{ patient.edad or '___' }} años</td>
+    <td><b>Sexo:</b> {{ 'M' if patient.sexo == 'M' else 'F' if patient.sexo == 'F' else '___' }}</td>
+  </tr>
+  <tr>
+    <td><b>Diagnóstico:</b> {{ internamiento.diagnostico_ingreso or '' }}</td>
+    <td><b>Fecha:</b> ___ / ___ / _______</td>
+    <td><b>Grupo sanguíneo:</b> ___________</td>
+  </tr>
+  <tr>
+    <td colspan="3"><b>Alergias:</b> {{ patient.alergias or 'Ninguna conocida' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block content %}
+
+{# Medicación preanestésica #}
+<table class="anest-table">
+  <thead>
+    <tr><th colspan="4">MEDICACIÓN PREANESTÉSICA</th></tr>
+    <tr>
+      <th style="width:40%;">Medicamento</th>
+      <th style="width:20%;">Dosis</th>
+      <th style="width:20%;">Vía</th>
+      <th style="width:20%;">Hora</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for i in range(3) %}
+    <tr class="blank-row"><td></td><td></td><td></td><td></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{# Tipo anestesia / ASA #}
+<table class="anest-table">
+  <tr>
+    <td style="width:33%;"><b>Tipo de anestesia:</b><br>&nbsp;</td>
+    <td style="width:33%;"><b>ASA:</b> &nbsp; I &nbsp;&nbsp; II &nbsp;&nbsp; III &nbsp;&nbsp; IV &nbsp;&nbsp; V &nbsp;&nbsp; VI</td>
+    <td><b>Anestesiólogo:</b><br>&nbsp;</td>
+  </tr>
+</table>
+
+{# Monitoreo intraoperatorio #}
+<table class="anest-table" style="font-size: 8pt;">
+  <thead>
+    <tr><th colspan="13">MONITOREO INTRAOPERATORIO — SIGNOS VITALES</th></tr>
+    <tr>
+      <th style="width:70pt; text-align:left;">Tiempo (min)</th>
+      {% for t in ['0', '15', '30', '45', '60', '75', '90', '105', '120', '135', '150', '165'] %}
+      <th style="text-align:center;">{{ t }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for param in ['T.A. sistólica', 'T.A. diastólica', 'F.C.', 'SpO2 %', 'F.R.', 'Temperatura', 'EtCO2'] %}
+    <tr>
+      <td style="font-size:7.5pt; padding:3pt 4pt;">{{ param }}</td>
+      {% for i in range(12) %}<td style="padding:10pt 4pt;"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{# Tiempos y balances #}
+<table class="anest-table">
+  <tr>
+    <td style="width:33%;"><b>Hora de inicio:</b> __________</td>
+    <td style="width:33%;"><b>Hora de término:</b> __________</td>
+    <td><b>Duración total:</b> __________</td>
+  </tr>
+  <tr>
+    <td><b>Sangrado estimado:</b> __________</td>
+    <td><b>Diuresis:</b> __________</td>
+    <td><b>Soluciones IV (total):</b> __________</td>
+  </tr>
+</table>
+
+{# Medicamentos e incidentes #}
+<table class="anest-table">
+  <tr>
+    <td style="width:50%; vertical-align:top;">
+      <b>Medicamentos intraoperatorios:</b>
+      <div style="min-height:50pt;"></div>
+    </td>
+    <td style="vertical-align:top;">
+      <b>Incidentes / observaciones:</b>
+      <div style="min-height:50pt;"></div>
+    </td>
+  </tr>
+</table>
+
+{# Condición al pasar a recuperación #}
+<table class="anest-table">
+  <tr>
+    <td style="vertical-align:top;">
+      <b>Condición al pasar a recuperación:</b>
+      <div style="min-height:30pt;"></div>
+    </td>
+  </tr>
+</table>
+
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:55%;">&nbsp;</div>
+    <div class="firma-cell" style="width:45%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">Anestesiólogo</div>
+        <div class="firma-label">Nombre, firma y sello</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

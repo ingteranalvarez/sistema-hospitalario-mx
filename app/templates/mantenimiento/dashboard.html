@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Mantenimiento — Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.area-card { transition: box-shadow 0.15s; }
+.area-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.12); text-decoration: none; }
+.plan-row:hover { background: #f8f9ff; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Encabezado ── #}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0"><i class="bi bi-tools me-2 text-primary"></i>Mantenimiento</h4>
+    <small class="text-muted">Semana {{ hoy.isocalendar()[1] }} — {{ hoy.strftime('%d %b %Y') }}</small>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('mantenimiento.registro_nuevo') }}" class="btn btn-success btn-sm">
+      <i class="bi bi-plus-circle me-1"></i>Nuevo registro
+    </a>
+    <a href="{{ url_for('mantenimiento.registros') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-clock-history me-1"></i>Historial
+    </a>
+    <a href="{{ url_for('mantenimiento.planes') }}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-calendar-check me-1"></i>Planes
+    </a>
+    <a href="{{ url_for('ctrl_bitacoras.hub') }}" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-clipboard2-check me-1"></i>Control Operativo
+    </a>
+  </div>
+</div>
+
+{# ── ATENCIÓN: vencidos + próximos en una sola tarjeta ── #}
+{% if vencidos or proximos %}
+<div class="card border-danger mb-3">
+  <div class="card-header bg-danger text-white py-2 d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>Requieren atención
+    </span>
+    <span class="badge bg-white text-danger">{{ vencidos|length + proximos|length }}</span>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light">
+        <tr><th>Plan</th><th>Área</th><th>Periodicidad</th><th>Fecha</th><th class="text-end"></th></tr>
+      </thead>
+      <tbody>
+        {% for p in vencidos %}
+        <tr class="plan-row">
+          <td class="fw-semibold">
+            {{ p.nombre }}
+            {% if p.tipo == 'bitacora' %}
+            <span class="badge bg-info text-dark ms-1" style="font-size:0.65rem;">bitácora</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small">{{ p.area.nombre if p.area else '—' }}</td>
+          <td><span class="badge bg-secondary">{{ p.periodicidad }}</span></td>
+          <td>
+            <span class="text-danger fw-semibold small">
+              Venció {{ p.next_due.strftime('%d/%m/%Y') if p.next_due else '—' }}
+              {% if p.next_due %}· hace {{ (hoy - p.next_due).days }}d{% endif %}
+            </span>
+          </td>
+          <td class="text-end">
+            {% if p.bitacora_tipo == 'cloracion' %}
+            <a href="{{ url_for('ctrl_bitacoras.cloracion_nuevo') }}" class="btn btn-danger btn-sm py-0 px-2">
+              <i class="bi bi-droplet-fill me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'generica' %}
+            <a href="{{ url_for('ctrl_bitacoras.generica_nuevo', plan=p.id) }}" class="btn btn-danger btn-sm py-0 px-2">
+              <i class="bi bi-journal-text me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'temperatura' %}
+            <a href="{{ url_for('ctrl_bitacoras.temperatura_nuevo') }}" class="btn btn-danger btn-sm py-0 px-2">
+              <i class="bi bi-thermometer-half me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'plagas' %}
+            <a href="{{ url_for('ctrl_bitacoras.plagas_nuevo') }}" class="btn btn-danger btn-sm py-0 px-2">
+              <i class="bi bi-bug me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'calibracion' %}
+            <a href="{{ url_for('ctrl_bitacoras.calibracion_nuevo') }}" class="btn btn-danger btn-sm py-0 px-2">
+              <i class="bi bi-sliders me-1"></i>Registrar
+            </a>
+            {% else %}
+            <a href="{{ url_for('mantenimiento.registro_nuevo', plan=p.id) }}" class="btn btn-danger btn-sm py-0 px-2">
+              <i class="bi bi-check2 me-1"></i>Registrar
+            </a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% for p in proximos %}
+        <tr class="plan-row">
+          <td class="fw-semibold">
+            {{ p.nombre }}
+            {% if p.tipo == 'bitacora' %}
+            <span class="badge bg-info text-dark ms-1" style="font-size:0.65rem;">bitácora</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small">{{ p.area.nombre if p.area else '—' }}</td>
+          <td><span class="badge bg-secondary">{{ p.periodicidad }}</span></td>
+          <td>
+            <span class="text-warning fw-semibold small">
+              Vence {{ p.next_due.strftime('%d/%m/%Y') if p.next_due else '—' }}
+              {% if p.next_due %}· en {{ (p.next_due - hoy).days }}d{% endif %}
+            </span>
+          </td>
+          <td class="text-end">
+            {% if p.bitacora_tipo == 'cloracion' %}
+            <a href="{{ url_for('ctrl_bitacoras.cloracion_nuevo') }}" class="btn btn-warning btn-sm py-0 px-2 text-dark">
+              <i class="bi bi-droplet-fill me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'generica' %}
+            <a href="{{ url_for('ctrl_bitacoras.generica_nuevo', plan=p.id) }}" class="btn btn-warning btn-sm py-0 px-2 text-dark">
+              <i class="bi bi-journal-text me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'temperatura' %}
+            <a href="{{ url_for('ctrl_bitacoras.temperatura_nuevo') }}" class="btn btn-warning btn-sm py-0 px-2 text-dark">
+              <i class="bi bi-thermometer-half me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'plagas' %}
+            <a href="{{ url_for('ctrl_bitacoras.plagas_nuevo') }}" class="btn btn-warning btn-sm py-0 px-2 text-dark">
+              <i class="bi bi-bug me-1"></i>Registrar
+            </a>
+            {% elif p.bitacora_tipo == 'calibracion' %}
+            <a href="{{ url_for('ctrl_bitacoras.calibracion_nuevo') }}" class="btn btn-warning btn-sm py-0 px-2 text-dark">
+              <i class="bi bi-sliders me-1"></i>Registrar
+            </a>
+            {% else %}
+            <a href="{{ url_for('mantenimiento.registro_nuevo', plan=p.id) }}" class="btn btn-warning btn-sm py-0 px-2 text-dark">
+              <i class="bi bi-check2 me-1"></i>Registrar
+            </a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-success py-2 mb-3">
+  <i class="bi bi-check-circle-fill me-2"></i>
+  Todo al corriente — no hay planes vencidos ni próximos a vencer.
+</div>
+{% endif %}
+
+{# ── PROGRAMAS ── #}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h6 class="fw-semibold mb-0 text-muted text-uppercase" style="font-size:0.78rem; letter-spacing:.05em;">Programas de Mantenimiento</h6>
+  <a href="{{ url_for('mantenimiento.areas') }}" class="btn btn-outline-secondary btn-sm py-0">
+    <i class="bi bi-gear me-1"></i>Gestionar áreas
+  </a>
+</div>
+<div class="row g-2 mb-4">
+  {% for prog in programas_data %}
+  <div class="col-6 col-md-3">
+    <a href="{{ url_for('mantenimiento.planes') }}?programa={{ prog.clave }}"
+       class="card text-decoration-none h-100
+              {% if prog.vencidos > 0 %}border-danger{% elif prog.proximos > 0 %}border-warning{% else %}border-0 shadow-sm{% endif %}">
+      <div class="card-body py-2 px-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <span class="small fw-semibold text-dark">{{ prog.label }}</span>
+          {% if prog.vencidos > 0 %}
+          <span class="badge bg-danger ms-1">{{ prog.vencidos }}</span>
+          {% elif prog.proximos > 0 %}
+          <span class="badge bg-warning text-dark ms-1">{{ prog.proximos }}</span>
+          {% elif prog.planes|length > 0 %}
+          <span class="badge bg-success ms-1" title="Al corriente">✓</span>
+          {% endif %}
+        </div>
+        <div class="text-muted" style="font-size:0.72rem;">
+          {{ prog.planes|length }} plan{{ 's' if prog.planes|length != 1 }} activo{{ 's' if prog.planes|length != 1 }}
+        </div>
+      </div>
+    </a>
+  </div>
+  {% else %}
+  <div class="col-12 text-muted small">Sin planes configurados.</div>
+  {% endfor %}
+</div>
+
+{# ── ÚLTIMOS REGISTROS ── #}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center py-2">
+    <span class="fw-semibold small">Últimos registros</span>
+    <a href="{{ url_for('mantenimiento.registros') }}" class="btn btn-sm btn-outline-secondary py-0">Ver todos</a>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Fecha</th><th>Área / Referencia</th><th>Tipo</th><th>Estado</th><th>Realizado por</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in ultimos %}
+          <tr>
+            <td>{{ r.fecha.strftime('%d/%m/%Y') }}</td>
+            <td>{{ r.area_nombre }}</td>
+            <td>
+              {% if r.tipo == 'programado' %}
+              <span class="badge bg-primary">Programado</span>
+              {% else %}
+              <span class="badge bg-secondary">No programado</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.estado == 'completado' %}
+              <span class="badge bg-success">Completado</span>
+              {% else %}
+              <span class="badge bg-warning text-dark">Con observaciones</span>
+              {% endif %}
+            </td>
+            <td>{{ r.realizado_por.nombre_completo if r.realizado_por else '—' }}</td>
+            <td>
+              <a href="{{ url_for('mantenimiento.registro_detalle', registro_id=r.id) }}"
+                 class="btn btn-outline-primary btn-sm py-0 px-1">
+                <i class="bi bi-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">Sin registros aún.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Pacientes — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-people me-2" style="color: var(--brand-blue);"></i>Pacientes
+  </h2>
+  {% if current_user.has_permission('create_patient') %}
+  <a href="{{ url_for('patients.new_patient') }}" class="btn btn-brand">
+    <i class="bi bi-person-plus me-2"></i>Nuevo paciente
+  </a>
+  {% endif %}
+</div>
+
+<!-- Búsqueda -->
+<div class="card mb-4">
+  <div class="card-body py-3">
+    <form method="GET" action="{{ url_for('patients.list_patients') }}" class="d-flex gap-2">
+      <input type="search" name="q" value="{{ q }}" class="form-control search-input"
+             placeholder="Buscar por nombre, apellido, CURP o teléfono..." style="font-size: 1rem;">
+      <button type="submit" class="btn btn-brand px-4">
+        <i class="bi bi-search me-1"></i>Buscar
+      </button>
+      {% if q %}
+      <a href="{{ url_for('patients.list_patients') }}" class="btn btn-outline-secondary">
+        Limpiar
+      </a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<!-- Resultados -->
+{% if patients.items %}
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" style="font-size: 1rem;">
+        <thead style="background-color: #f8fafc;">
+          <tr>
+            <th class="px-4 py-3">Paciente</th>
+            <th class="py-3">CURP</th>
+            <th class="py-3">Edad</th>
+            <th class="py-3">Teléfono</th>
+            <th class="py-3">Sangre</th>
+            <th class="py-3 text-end pe-4">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in patients.items %}
+          <tr>
+            <td class="px-4 py-3">
+              <div class="fw-semibold">{{ p.apellido_paterno }} {{ p.apellido_materno or '' }}, {{ p.nombre }}</div>
+              {% if p.alergias %}
+              <span class="badge bg-danger-subtle text-danger" style="font-size: 0.75rem;">
+                <i class="bi bi-exclamation-triangle me-1"></i>Alergias
+              </span>
+              {% endif %}
+            </td>
+            <td class="py-3">
+              <span class="font-monospace">{{ p.curp or '—' }}</span>
+            </td>
+            <td class="py-3">
+              {% if p.edad is not none %}
+                {{ p.edad }} años
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td class="py-3">{{ p.telefono or '—' }}</td>
+            <td class="py-3">
+              {% if p.tipo_sangre %}
+                <span class="badge" style="background-color: var(--brand-blue);">{{ p.tipo_sangre }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td class="py-3 text-end pe-4">
+              <a href="{{ url_for('patients.patient_detail', patient_id=p.id) }}"
+                 class="btn btn-sm btn-outline-primary me-1">
+                <i class="bi bi-eye"></i> Ver
+              </a>
+              {% if current_user.has_permission('edit_patient') %}
+              <a href="{{ url_for('patients.edit_patient', patient_id=p.id) }}"
+                 class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-pencil"></i>
+              </a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Paginación -->
+{% if patients.pages > 1 %}
+<nav class="mt-3 d-flex justify-content-between align-items-center">
+  <span class="text-muted">
+    Mostrando {{ patients.items | length }} de {{ patients.total }} pacientes
+  </span>
+  <ul class="pagination mb-0">
+    <li class="page-item {% if not patients.has_prev %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('patients.list_patients', page=patients.prev_num, q=q) }}">
+        Anterior
+      </a>
+    </li>
+    {% for p in patients.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+      {% if p %}
+        <li class="page-item {% if p == patients.page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('patients.list_patients', page=p, q=q) }}">{{ p }}</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {% if not patients.has_next %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('patients.list_patients', page=patients.next_num, q=q) }}">
+        Siguiente
+      </a>
+    </li>
+  </ul>
+</nav>
+{% else %}
+<p class="text-muted mt-2">{{ patients.total }} paciente(s) encontrado(s).</p>
+{% endif %}
+
+{% else %}
+<div class="card">
+  <div class="card-body text-center py-5">
+    <i class="bi bi-person-x" style="font-size: 3rem; color: #cbd5e1;"></i>
+    <h5 class="mt-3 text-muted">
+      {% if q %}
+        No se encontraron pacientes con "{{ q }}"
+      {% else %}
+        Aún no hay pacientes registrados
+      {% endif %}
+    </h5>
+    {% if current_user.has_permission('create_patient') %}
+    <a href="{{ url_for('patients.new_patient') }}" class="btn btn-brand mt-2">
+      <i class="bi bi-person-plus me-2"></i>Registrar primer paciente
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

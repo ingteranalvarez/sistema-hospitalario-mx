@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Panel de control — Bitácoras{% endblock %}
+
+{% block extra_css %}
+<style>
+  .estado-pendiente-hoy  { background-color: #fff5f5; }
+  .estado-pendiente-otro { background-color: #fffbea; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+      <i class="bi bi-exclamation-triangle me-2" style="color: #dc3545;"></i>Panel de control
+    </h2>
+    <small class="text-muted">Bitácoras asignadas — {{ hoy.strftime('%d/%m/%Y') }}</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('bitacoras.admin') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-sliders me-1"></i>Asignaciones
+    </a>
+    <a href="{{ url_for('bitacoras.hub') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Mis bitácoras
+    </a>
+  </div>
+</div>
+
+{% if not filas %}
+<div class="alert alert-info">
+  No hay asignaciones configuradas.
+  <a href="{{ url_for('bitacoras.admin') }}">Ir a Asignaciones</a>.
+</div>
+{% else %}
+
+{# Resumen #}
+{% set ns = namespace(urgentes=0, otros=0, con_urgente=0) %}
+{% for fila in filas %}
+  {% for i in fila['asigs'] %}
+    {% if i['estado'] == 'pendiente_hoy' %}
+      {% set ns.urgentes = ns.urgentes + 1 %}
+    {% elif i['estado'] == 'pendiente_otro' %}
+      {% set ns.otros = ns.otros + 1 %}
+    {% endif %}
+  {% endfor %}
+  {% if fila['asigs'] | selectattr('estado', 'equalto', 'pendiente_hoy') | list %}
+    {% set ns.con_urgente = ns.con_urgente + 1 %}
+  {% endif %}
+{% endfor %}
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card text-center border-0 shadow-sm">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold {% if ns.urgentes > 0 %}text-danger{% else %}text-success{% endif %}">{{ ns.urgentes }}</div>
+        <div class="text-muted small">Pendientes urgentes (hoy)</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center border-0 shadow-sm">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold {% if ns.con_urgente > 0 %}text-warning{% else %}text-success{% endif %}">{{ ns.con_urgente }}</div>
+        <div class="text-muted small">Usuarios con pendientes hoy</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center border-0 shadow-sm">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold text-secondary">{{ filas | length }}</div>
+        <div class="text-muted small">Usuarios con asignaciones</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for fila in filas %}
+{% set urgentes_fila = fila['asigs'] | selectattr('estado', 'equalto', 'pendiente_hoy') | list %}
+{% set otros_fila    = fila['asigs'] | selectattr('estado', 'equalto', 'pendiente_otro') | list %}
+<div class="card mb-3
+  {% if urgentes_fila %}border-danger{% elif otros_fila %}border-warning{% endif %}"
+  style="{% if urgentes_fila or otros_fila %}border-width:2px;{% endif %}">
+  <div class="card-header d-flex justify-content-between align-items-center py-2"
+       style="background-color: {% if urgentes_fila %}#fff5f5{% elif otros_fila %}#fffbea{% else %}#f0fdf4{% endif %};">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi {% if urgentes_fila %}bi-exclamation-circle-fill text-danger{% elif otros_fila %}bi-clock text-warning{% else %}bi-check-circle-fill text-success{% endif %}"></i>
+      <strong style="color: var(--brand-gray);">{{ fila['user'].nombre_completo }}</strong>
+      <small class="text-muted">({{ fila['user'].role.name.replace('_',' ').title() }})</small>
+    </div>
+    <div class="d-flex gap-1">
+      {% if urgentes_fila %}
+      <span class="badge bg-danger">{{ urgentes_fila | length }} pendiente(s) hoy</span>
+      {% endif %}
+      {% if otros_fila %}
+      <span class="badge bg-warning text-dark">{{ otros_fila | length }} fuera de turno</span>
+      {% endif %}
+      {% if not urgentes_fila and not otros_fila %}
+      <span class="badge bg-success">Al día</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Bitácora</th>
+          <th style="width:80px;" class="text-center">Frecuencia</th>
+          <th style="width:130px;" class="text-center">Estado hoy</th>
+          <th style="width:160px;">Último registro</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in fila['asigs'] | sort(attribute='estado') %}
+        <tr class="{% if item['estado'] == 'pendiente_hoy' %}estado-pendiente-hoy{% elif item['estado'] == 'pendiente_otro' %}estado-pendiente-otro{% endif %}">
+          <td>
+            <span class="fw-semibold">{{ item['bitacora'].nombre }}</span>
+            <small class="text-muted ms-1">{{ item['bitacora'].clave }}</small>
+          </td>
+          <td class="text-center">
+            {% if item['bitacora'].frecuencia == 'semanal' %}
+            <span class="badge bg-info text-dark">Semanal</span>
+            {% elif item['bitacora'].frecuencia == 'mensual' %}
+            <span class="badge bg-secondary">Mensual</span>
+            {% elif item['bitacora'].frecuencia == 'evento' %}
+            <span class="badge bg-light text-muted border">Por evento</span>
+            {% else %}
+            <span class="badge bg-light text-muted border">Diaria</span>
+            {% endif %}
+          </td>
+          <td class="text-center">
+            {% if item['estado'] == 'ok' %}
+            <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>Registrado</span>
+            {% elif item['estado'] == 'pendiente_hoy' %}
+            <span class="badge bg-danger"><i class="bi bi-clock me-1"></i>Pendiente hoy</span>
+            {% else %}
+            <span class="badge bg-warning text-dark"><i class="bi bi-calendar-x me-1"></i>No es su turno</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small">
+            {% if item['ultimo'] %}
+              {{ item['ultimo'].fecha.strftime('%d/%m/%Y') }}
+              <span class="ms-1" style="font-size:0.8em;">{{ item['ultimo'].user.nombre_completo.split()[0] }}</span>
+            {% else %}
+              Sin registros
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
+{% endif %}
+{% endblock %}

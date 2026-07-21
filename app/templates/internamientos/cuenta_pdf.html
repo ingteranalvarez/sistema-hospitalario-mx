@@ -1,0 +1,314 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% set es_pagada = cuenta.estado == 'pagada' %}
+{% set es_cerrada = cuenta.estado == 'cerrada' %}
+{% set es_abierta = cuenta.estado == 'abierta' %}
+{% set titulo = 'RECIBO DE PAGO' if es_pagada else ('ESTADO DE CUENTA' if es_cerrada else 'ESTADO DE CUENTA (PRELIMINAR)') %}
+
+{% block title %}{{ titulo }}{% endblock %}
+{% block doc_tipo %}{{ titulo }}{% endblock %}
+{% block doc_name_footer %}{{ titulo }}{% endblock %}
+
+{% block extra_styles %}
+  .cuenta-meta {
+    margin: 10pt 0 8pt 0;
+    font-size: 9pt;
+    color: #444;
+  }
+  .cuenta-meta b { color: #1a1a1a; }
+
+  .cargos-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6pt;
+    font-size: 7.8pt;
+  }
+  .cargos-table thead th {
+    background: #1a3a6b;
+    color: #fff;
+    padding: 3pt 6pt;
+    text-align: left;
+    font-weight: bold;
+    font-size: 7.8pt;
+  }
+  .cargos-table thead th.num { text-align: right; }
+  .cargos-table thead th.center { text-align: center; }
+  .cargos-table tbody td {
+    padding: 1.8pt 6pt;
+    border-bottom: 1px solid #e0e0e0;
+    vertical-align: top;
+  }
+  .cargos-table tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .cargos-table tbody td.center { text-align: center; }
+  .cargos-table tbody td.notas { color: #666; font-size: 7pt; }
+  .cargos-table tbody tr:nth-child(even) td { background: #f8f9fb; }
+  .cargos-table tbody tr.cortesia td {
+    color: #8a6d00;
+    background: #fff8e1 !important;
+    text-decoration: line-through;
+    text-decoration-color: #b58a00;
+  }
+  .cargos-table tbody tr.cortesia td.badge-cell {
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 7.5pt;
+    text-align: center;
+    color: #8a6d00;
+  }
+  .cargos-table tfoot td {
+    padding: 5pt 6pt;
+    border-top: 1px solid #c8d8ec;
+    background: #f4f7fb;
+  }
+  .cargos-table tfoot td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .cargos-table tfoot tr.subtotal td { font-size: 9.5pt; color: #444; }
+  .cargos-table tfoot tr.cortesia-row td { font-size: 9.5pt; color: #8a6d00; background: #fff8e1; }
+  .cargos-table tfoot tr.descuento-row td { font-size: 9.5pt; color: #1f7a3a; background: #e8f7ee; }
+  .cargos-table tfoot tr.total-row td {
+    font-weight: bold;
+    font-size: 13pt;
+    border-top: 2px solid #1a3a6b;
+    background: #eef3fa;
+    padding: 7pt 6pt;
+  }
+
+  .cortesia-leyenda {
+    margin-top: 12pt;
+    padding: 7pt 10pt;
+    background: #fff8e1;
+    border-left: 3px solid #b58a00;
+    font-size: 9pt;
+  }
+  .cortesia-leyenda h4 {
+    color: #8a6d00;
+    font-size: 9pt;
+    font-weight: bold;
+    margin-bottom: 4pt;
+    text-transform: uppercase;
+    letter-spacing: 0.3pt;
+  }
+  .cortesia-leyenda ul {
+    margin: 0 0 0 16pt;
+    list-style: none;
+    padding: 0;
+  }
+  .cortesia-leyenda li { margin-bottom: 2pt; }
+  .cortesia-leyenda li:before { content: "• "; color: #b58a00; }
+  .cortesia-leyenda .motivo { color: #666; font-style: italic; }
+
+  .cuenta-notas {
+    margin-top: 12pt;
+    padding: 8pt 10pt;
+    background: #f4f7fb;
+    border-left: 3px solid #1a3a6b;
+    font-size: 8pt;
+  }
+  .cuenta-notas h4 {
+    color: #1a3a6b;
+    font-size: 8.5pt;
+    font-weight: bold;
+    margin-bottom: 4pt;
+    text-transform: uppercase;
+    letter-spacing: 0.3pt;
+  }
+  .cuenta-notas .notas-texto {
+    white-space: pre-line;
+    color: #333;
+    line-height: 1.35;
+  }
+
+  .pago-box {
+    margin-top: 14pt;
+    padding: 8pt 10pt;
+    border: 1.5px solid #1a3a6b;
+    background: #eef3fa;
+    border-radius: 3pt;
+  }
+  .pago-box h3 {
+    font-size: 10pt;
+    margin-bottom: 4pt;
+    color: #1a3a6b;
+  }
+  .pago-box .grid {
+    display: table;
+    width: 100%;
+  }
+  .pago-box .grid .cell {
+    display: table-cell;
+    padding: 2pt 0;
+    font-size: 9.5pt;
+  }
+
+  .preliminar-marca {
+    position: fixed;
+    top: 40%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-28deg);
+    font-size: 110pt;
+    font-weight: 900;
+    color: rgba(200, 50, 50, 0.10);
+    letter-spacing: 6pt;
+    z-index: -1;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .pie-impresion {
+    margin-top: 18pt;
+    font-size: 8pt;
+    color: #777;
+    border-top: 1px dashed #ccc;
+    padding-top: 5pt;
+  }
+{% endblock %}
+
+{# Sin firma de médico en estado de cuenta #}
+{% block firma %}{% endblock %}
+
+{% block patient_table %}
+  <table class="patient-table">
+    <tr>
+      <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+      <td class="mid"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y %H:%M') if internamiento.fecha_ingreso else '—' }}</td>
+      <td><b>Expediente:</b> {{ expediente.numero if expediente else '—' }}</td>
+    </tr>
+    <tr>
+      <td><b>Médico:</b> {{ doc_medico or '—' }}</td>
+      <td><b>Habitación:</b> {{ internamiento.numero_habitacion or '—' }}</td>
+      <td><b>Tipo de ingreso:</b> {{ internamiento.tipo_display }}</td>
+    </tr>
+    {% if patient.aseguradora or patient.no_requiere_factura %}
+    <tr>
+      <td colspan="2"><b>Aseguradora:</b> {{ patient.aseguradora or 'Particular' }}</td>
+      <td><b>Factura:</b> {{ 'No requiere' if patient.no_requiere_factura else 'Sí requiere' }}</td>
+    </tr>
+    {% endif %}
+  </table>
+{% endblock %}
+
+{% block content %}
+  {% if es_abierta %}
+  <div class="preliminar-marca">PRELIMINAR</div>
+  <div class="cuenta-meta">
+    <b>Corte al:</b> {{ fecha_impresion.strftime('%d/%m/%Y %H:%M') }} —
+    la cuenta sigue abierta, este documento es informativo.
+  </div>
+  {% endif %}
+
+  {% set cortesias = cargos | selectattr('cortesia') | list %}
+  {% set hay_cortesia = cortesias | length > 0 %}
+  {% set hay_descuento = cuenta.descuento_pct and cuenta.descuento_pct > 0 %}
+
+  <table class="cargos-table">
+    <thead>
+      <tr>
+        <th>Concepto</th>
+        <th class="center">Cant.</th>
+        <th class="num">P. Unitario</th>
+        <th class="num">Subtotal</th>
+        <th>{{ 'Notas / Estado' if hay_cortesia else 'Notas' }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for cargo in cargos %}
+      <tr class="{{ 'cortesia' if cargo.cortesia else '' }}">
+        <td>{{ cargo.descripcion }}</td>
+        <td class="center">{{ cargo.cantidad }}</td>
+        <td class="num">${{ '%.2f' | format(cargo.precio_unitario | float) }}</td>
+        <td class="num">${{ '%.2f' | format(cargo.subtotal | float) }}</td>
+        {% if cargo.cortesia %}
+        <td class="badge-cell">CORTESÍA</td>
+        {% else %}
+        <td class="notas">{{ cargo.notas or '' }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+      {% if not cargos %}
+      <tr>
+        <td colspan="5" style="text-align:center; padding:14pt; color:#888;">
+          Sin cargos registrados en la cuenta.
+        </td>
+      </tr>
+      {% endif %}
+    </tbody>
+    <tfoot>
+      {% if hay_cortesia or hay_descuento %}
+      <tr class="subtotal">
+        <td colspan="3" class="num">Subtotal pagable</td>
+        <td class="num">${{ '%.2f' | format(cuenta.subtotal_pagable | float) }}</td>
+        <td></td>
+      </tr>
+      {% endif %}
+      {% if hay_cortesia %}
+      <tr class="cortesia-row">
+        <td colspan="3" class="num">Cortesía del hospital (informativo, no se cobra)</td>
+        <td class="num">−${{ '%.2f' | format(cuenta.total_cortesia | float) }}</td>
+        <td></td>
+      </tr>
+      {% endif %}
+      {% if hay_descuento %}
+      <tr class="descuento-row">
+        <td colspan="3" class="num">
+          Descuento ({{ '%g' | format(cuenta.descuento_pct | float) }}%)
+          {% if cuenta.descuento_motivo %} — <span style="font-weight:normal;">{{ cuenta.descuento_motivo }}</span>{% endif %}
+        </td>
+        <td class="num">−${{ '%.2f' | format(cuenta.descuento_monto | float) }}</td>
+        <td></td>
+      </tr>
+      {% endif %}
+      <tr class="total-row">
+        <td colspan="3" class="num">{{ 'TOTAL A COBRAR' if (hay_cortesia or hay_descuento) else 'TOTAL' }}</td>
+        <td class="num">${{ '%.2f' | format(cuenta.total | float) }}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  {% if hay_cortesia %}
+  <div class="cortesia-leyenda">
+    <h4>Conceptos otorgados como cortesía del hospital</h4>
+    <p style="margin-bottom: 5pt; font-size: 8.5pt; color: #555;">
+      Los siguientes conceptos están incluidos en la atención pero <b>no se cobran</b> en esta cuenta.
+      Se enlistan para constancia del servicio recibido:
+    </p>
+    <ul>
+      {% for c in cortesias %}
+      <li>
+        <b>{{ c.descripcion }}</b>
+        {% if c.cantidad > 1 %}(x{{ c.cantidad }}){% endif %}
+        — valor: ${{ '%.2f' | format(c.subtotal | float) }}
+        {% if c.cortesia_motivo %}<br><span class="motivo">&nbsp;&nbsp;&nbsp;&nbsp;{{ c.cortesia_motivo }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if cuenta.notas %}
+  <div class="cuenta-notas">
+    <h4>Observaciones</h4>
+    <div class="notas-texto">{{ cuenta.notas }}</div>
+  </div>
+  {% endif %}
+
+  {% if es_pagada %}
+  <div class="pago-box">
+    <h3>Información del pago</h3>
+    <div class="grid">
+      <div class="cell"><b>Fecha de pago:</b> {{ cuenta.fecha_pago.strftime('%d/%m/%Y %H:%M') if cuenta.fecha_pago else '—' }}</div>
+      <div class="cell"><b>Método:</b> {{ (cuenta.metodo_pago or '—') | capitalize }}</div>
+      <div class="cell"><b>Referencia:</b> {{ cuenta.referencia_pago or '—' }}</div>
+    </div>
+    {% if cuenta.cobrado_por %}
+    <div class="cell" style="padding-top:4pt;">
+      <b>Cobrado por:</b> {{ cuenta.cobrado_por.nombre_completo }}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="pie-impresion">
+    Documento generado el {{ fecha_impresion.strftime('%d/%m/%Y %H:%M') }}
+    por {{ current_user.nombre_completo }}.
+  </div>
+{% endblock %}

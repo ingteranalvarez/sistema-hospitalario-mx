@@ -1,0 +1,84 @@
+{% extends "expediente/pdf_base.html" %}
+
+{% block title %}Nota Pre-Quirúrgica{% endblock %}
+{% block doc_tipo %}Nota Pre-Quirúrgica{% endblock %}
+{% block doc_name_footer %}Nota Pre-Quirúrgica{% endblock %}
+
+{% block patient_table %}
+<table class="patient-table">
+  <tr>
+    <td class="wide"><b>Paciente:</b> {{ patient.nombre_completo | upper }}</td>
+    <td class="mid"><b>F. Ingreso:</b> {{ internamiento.fecha_ingreso.strftime('%d/%m/%Y') if internamiento.fecha_ingreso else '—' }}</td>
+    <td><b>Expediente:</b> {{ expediente.numero }}</td>
+  </tr>
+  <tr>
+    <td><b>Cirujano:</b> {{ nota.nombre_medico or '—' }}</td>
+    <td><b>Edad:</b> {{ (patient.edad | string ~ ' años') if patient.edad else '—' }}</td>
+    <td><b>Sexo:</b> {{ 'Masculino' if patient.sexo == 'M' else ('Femenino' if patient.sexo == 'F' else '—') }}</td>
+  </tr>
+  <tr>
+    <td><b>Diagnóstico pre-op:</b> {{ nota.diagnostico_preop or internamiento.diagnostico_ingreso or '—' }}</td>
+    <td><b>Tipo de sangre:</b> {{ patient.tipo_sangre or '—' }}</td>
+    <td><b>Habitación:</b> {{ internamiento.habitacion or '—' }}</td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block content %}
+<div class="seccion">
+  <table class="field-table">
+    <tr>
+      <td class="lbl-half">Fecha de la cirugía</td>
+      <td class="val-half">{{ nota.fecha_cirugia or '—' }}</td>
+      <td class="lbl-half">Riesgo quirúrgico</td>
+      <td class="val-half">{{ nota.riesgo_quirurgico or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Diagnóstico preoperatorio</td>
+      <td colspan="3">{{ nota.diagnostico_preop or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Procedimiento / Plan quirúrgico</td>
+      <td colspan="3">{{ nota.procedimiento_planeado or '—' }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Tipo de intervención</td>
+      <td class="val-half">{{ nota.tipo_intervencion or '—' }}</td>
+      <td class="lbl-half">Acceso quirúrgico</td>
+      <td class="val-half">{{ nota.tipo_acceso or '—' }}</td>
+    </tr>
+    {% if nota.plan_postoperatorio %}
+    <tr>
+      <td class="lbl">Cuidados y plan terapéutico pre-op</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.plan_postoperatorio }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.pronostico %}
+    <tr>
+      <td class="lbl">Pronóstico</td>
+      <td colspan="3">{{ nota.pronostico }}</td>
+    </tr>
+    {% endif %}
+    {% if nota.observaciones %}
+    <tr>
+      <td class="lbl">Observaciones</td>
+      <td colspan="3" style="white-space:pre-wrap;">{{ nota.observaciones }}</td>
+    </tr>
+    {% endif %}
+  </table>
+</div>
+{% endblock %}
+
+{% block firma %}
+<div class="firma-block">
+  <div class="firma-row">
+    <div class="firma-cell" style="width:55%;">&nbsp;</div>
+    <div class="firma-cell" style="width:45%;">
+      <div class="firma-linea">
+        <div class="firma-nombre">{{ nota.nombre_medico or '________________________________' }}</div>
+        <div class="firma-label">Cirujano responsable — Firma y sello</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

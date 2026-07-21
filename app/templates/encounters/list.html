@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Encuentros — {{ hms_org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0" style="color: var(--brand-gray);">
+    <i class="bi bi-clipboard2-pulse me-2" style="color: var(--brand-blue);"></i>Encuentros
+  </h2>
+  {% if current_user.has_permission('create_encounter') %}
+  <a href="{{ url_for('patients.list_patients') }}" class="btn btn-brand">
+    <i class="bi bi-plus-lg me-1"></i>Nuevo encuentro
+  </a>
+  {% endif %}
+</div>
+{% if current_user.has_permission('create_encounter') %}
+<div class="alert alert-info py-2 mb-3">
+  <i class="bi bi-info-circle me-1"></i>
+  Para registrar un nuevo encuentro, selecciona al paciente desde la lista.
+</div>
+{% endif %}
+
+<!-- Búsqueda -->
+<form method="GET" class="mb-4">
+  <div class="input-group" style="max-width: 400px;">
+    <input type="text" name="q" class="form-control search-input"
+           placeholder="Buscar por nombre de paciente..." value="{{ q }}">
+    <button class="btn btn-brand" type="submit"><i class="bi bi-search"></i></button>
+    {% if q %}
+    <a href="{{ url_for('encounters.list_encounters') }}" class="btn btn-outline-secondary">Limpiar</a>
+    {% endif %}
+  </div>
+</form>
+
+<div class="card">
+  <div class="card-header">
+    <i class="bi bi-list-ul me-2"></i>Encuentros recientes
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Fecha</th>
+          <th>Paciente</th>
+          <th>Tipo</th>
+          <th>Médico</th>
+          <th>Diagnóstico</th>
+          <th>Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in encounters.items %}
+        <tr>
+          <td class="text-muted small">{{ e.fecha | local_dt('%d/%m/%Y %H:%M') }}</td>
+          <td>
+            <a href="{{ url_for('patients.patient_detail', patient_id=e.patient_id) }}"
+               class="fw-semibold text-decoration-none">
+              {{ e.patient.nombre_completo }}
+            </a>
+          </td>
+          <td><span class="badge bg-secondary">{{ e.tipo | title }}</span></td>
+          <td class="text-muted small">{{ e.medico.nombre_completo if e.medico else '—' }}</td>
+          <td class="text-muted small">{{ (e.diagnostico or '—')[:60] }}{% if e.diagnostico and e.diagnostico|length > 60 %}…{% endif %}</td>
+          <td>
+            {% if e.estado == 'abierto' %}
+              <span class="badge bg-success">Abierto</span>
+            {% else %}
+              <span class="badge bg-secondary">Cerrado</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('encounters.encounter_detail', encounter_id=e.id) }}"
+               class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-4">No se encontraron encuentros.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if encounters.pages > 1 %}
+  <div class="card-footer d-flex justify-content-center">
+    <nav>
+      <ul class="pagination mb-0">
+        {% for p in encounters.iter_pages() %}
+          {% if p %}
+            <li class="page-item {% if p == encounters.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('encounters.list_encounters', page=p, q=q) }}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
