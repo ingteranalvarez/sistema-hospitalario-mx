@@ -1,5 +1,7 @@
 # Sistema Hospitalario MX
 
+## Español
+
 Sistema hospitalario open source para clínicas y hospitales mexicanos. El foco
 del v1 es una instalación local simple con Docker, datos demo sintéticos y
 flujos clínicos útiles para México: pacientes, médicos, internamientos,
@@ -8,7 +10,7 @@ expediente clínico, inventario, auditoría y expediente documental profesional.
 > Estado: edición comunitaria inicial. No sustituye revisión médica, legal,
 > administrativa ni regulatoria de cada institución.
 
-## Quickstart
+### Inicio Rápido
 
 ```bash
 docker compose up --build
@@ -30,7 +32,7 @@ docker compose run --rm \
   app
 ```
 
-## Perfiles
+### Perfiles
 
 - `demo`: core clínico + expediente documental profesional + datos sintéticos.
 - `clinic-core`: core clínico + expediente documental profesional, sin demo.
@@ -38,7 +40,7 @@ docker compose run --rm \
 - `private-full`: perfil de compatibilidad para instalaciones privadas que
   mantengan extensiones no publicadas.
 
-## Módulos públicos v1
+### Módulos Públicos V1
 
 - Autenticación, usuarios, roles y permisos.
 - Pacientes, médicos e internamientos.
@@ -48,7 +50,7 @@ docker compose run --rm \
 - `professional-documents`: expediente documental de médicos/profesionales
   con tipos configurables, vigencias, semáforo y export.
 
-## Extensiones privadas o apagadas por defecto
+### Extensiones Privadas O Apagadas Por Defecto
 
 - WhatsApp/Twilio.
 - COFEPRIS/medicamentos controlados.
@@ -56,7 +58,7 @@ docker compose run --rm \
 - Importación documental con IA y scripts de batch.
 - Deploy/backups específicos de una institución.
 
-## Configuración principal
+### Configuración Principal
 
 ```env
 HMS_ORG_NAME=Clínica Demo MX
@@ -74,7 +76,7 @@ UPLOAD_FOLDER=/data/uploads
 LOG_DIR=/data/logs
 ```
 
-## Comandos útiles
+### Comandos Útiles
 
 ```bash
 flask hms list-modules
@@ -84,13 +86,90 @@ flask hms seed-demo
 flask hms doctor
 ```
 
-## English Summary
+## English
 
-Sistema Hospitalario MX is an open-source hospital management system for
-Mexican clinics and small hospitals. The first public version prioritizes a
-simple Docker install, SQLite storage, synthetic demo data, configurable
-institution branding and Mexico-specific clinical workflows.
+Sistema Hospitalario MX is an open-source hospital management system for Mexican
+clinics and small hospitals. The first public version prioritizes a simple local
+Docker install, SQLite storage, synthetic demo data, configurable institutional
+branding and Mexico-first clinical workflows: patients, professionals,
+admissions, clinical records, inventory, audit logs and professional document
+management.
 
-This project is not a legal or regulatory certification. Each institution must
-review its own operational, medical and compliance requirements before using it
-with real patients.
+> Status: early community edition. This project does not replace medical, legal,
+> administrative or regulatory review by each institution.
+
+### Quickstart
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:5000`.
+
+By default, the container runs `flask hms init --profile demo --seed-demo`.
+Check the logs for the generated `admin-demo` password. To customize the
+installation, copy `.env.example` to `.env` before starting the stack.
+
+You can also create an explicit admin:
+
+```bash
+docker compose run --rm \
+  -e HMS_CREATE_ADMIN=1 \
+  -e HMS_ADMIN_USERNAME=admin \
+  -e HMS_ADMIN_PASSWORD='change-this' \
+  app
+```
+
+### Profiles
+
+- `demo`: clinical core + professional document management + synthetic demo data.
+- `clinic-core`: clinical core + professional document management, without demo data.
+- `ops-lite`: inventory, audit logs and lightweight operations logs.
+- `private-full`: compatibility profile for private installations that keep
+  unpublished extensions.
+
+### Public Modules V1
+
+- Authentication, users, roles and permissions.
+- Patients, professionals and admissions.
+- Clinical records and required signatures.
+- Basic inventory and audit logs.
+- ICD clinical catalogs.
+- `professional-documents`: professional document management with configurable
+  document types, expirations, status indicators and export.
+
+### Private Or Disabled-By-Default Extensions
+
+- WhatsApp/Twilio.
+- COFEPRIS/controlled medicines.
+- Private reception for a specific professional.
+- AI document import and batch scripts.
+- Institution-specific deployment and backups.
+
+### Main Configuration
+
+```env
+HMS_ORG_NAME=Demo Clinic MX
+HMS_ORG_LEGAL_NAME=Demo Clinic MX S.A. de C.V.
+HMS_ORG_ADDRESS=Demo address, Mexico
+HMS_ORG_PHONE=
+HMS_ORG_WEBSITE=http://localhost:5000
+HMS_LOGO_URL=
+HMS_ICON_URL=
+HMS_COUNTRY=MX
+HMS_TIMEZONE=America/Mexico_City
+HMS_PROFILE=demo
+DATABASE_URL=sqlite:////data/hms_mx.db
+UPLOAD_FOLDER=/data/uploads
+LOG_DIR=/data/logs
+```
+
+### Useful Commands
+
+```bash
+flask hms list-modules
+flask hms init --profile clinic-core
+flask hms create-admin --username admin
+flask hms seed-demo
+flask hms doctor
+```
