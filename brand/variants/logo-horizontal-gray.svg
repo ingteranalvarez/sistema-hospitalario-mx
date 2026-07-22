@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="220" viewBox="0 0 680 220" role="img" aria-label="logo-horizontal-gray">
+  <title>logo-horizontal-gray</title>
+  <rect width="680" height="220" fill="#FFFFFF"/>
+  <g transform="translate(44 42) scale(1.36)">
+    <g fill="#64748B">
+      <path d="M39 7h22a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7h-4v2a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5v-2h-4a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z"/>
+      <rect x="7" y="38" width="26" height="26" rx="7"/>
+      <rect x="67" y="38" width="26" height="26" rx="7"/>
+      <path d="M48 53h4a5 5 0 0 1 5 5v2h4a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7H39a7 7 0 0 1-7-7V67a7 7 0 0 1 7-7h4v-2a5 5 0 0 1 5-5z"/>
+    </g>
+  </g>
+  <text x="222" y="89" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="44" font-weight="800" fill="#64748B">Sistema</text>
+  <text x="222" y="137" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="44" font-weight="800" fill="#64748B">Hospitalario MX</text>
+  <text x="222" y="184" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="5" fill="#64748B">OPEN SOURCE HOSPITAL MANAGEMENT SYSTEM</text>
+</svg>

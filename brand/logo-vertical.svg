@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="520" viewBox="0 0 420 520" role="img" aria-label="Sistema Hospitalario MX vertical">
+  <title>Sistema Hospitalario MX vertical</title>
+  <rect width="420" height="520" fill="#FFFFFF"/>
+  <g transform="translate(110 44) scale(2)">
+    <g fill="#2563EB">
+      <path d="M39 7h22a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7h-4v2a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5v-2h-4a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z"/>
+      <rect x="7" y="38" width="26" height="26" rx="7"/>
+      <rect x="67" y="38" width="26" height="26" rx="7"/>
+      <path d="M48 53h4a5 5 0 0 1 5 5v2h4a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7H39a7 7 0 0 1-7-7V67a7 7 0 0 1 7-7h4v-2a5 5 0 0 1 5-5z"/>
+    </g>
+  </g>
+  <text x="210" y="312" text-anchor="middle" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="39" font-weight="800" fill="#2563EB">Sistema</text>
+  <text x="210" y="358" text-anchor="middle" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="39" font-weight="800" fill="#2563EB">Hospitalario MX</text>
+  <text x="210" y="411" text-anchor="middle" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="5" fill="#2563EB">OPEN SOURCE</text>
+  <text x="210" y="448" text-anchor="middle" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="4" fill="#2563EB">HOSPITAL MANAGEMENT SYSTEM</text>
+</svg>
