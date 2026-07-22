@@ -1,5 +1,7 @@
 # Sistema Hospitalario MX
 
+![Sistema Hospitalario MX](brand/badge-github.svg)
+
 ## Español
 
 Sistema hospitalario open source para clínicas y hospitales mexicanos. El foco
@@ -85,6 +87,13 @@ flask hms create-admin --username admin
 flask hms seed-demo
 flask hms doctor
 ```
+
+### Identidad Visual
+
+La identidad oficial vive en [`brand/`](brand/): logo horizontal, logo vertical,
+isotipo, favicons, iconos de app, banner GitHub, Open Graph y manual de marca.
+La app usa por defecto `app/static/img/Full_Logo.svg` y
+`app/static/img/Short_logo.svg`, que están alineados con esos assets.
 
 ## English
 
@@ -173,3 +182,10 @@ flask hms create-admin --username admin
 flask hms seed-demo
 flask hms doctor
 ```
+
+### Brand Identity
+
+The official brand identity lives in [`brand/`](brand/): horizontal logo,
+vertical logo, symbol, favicons, app icons, GitHub banner, Open Graph image and
+brand guidelines. The app uses `app/static/img/Full_Logo.svg` and
+`app/static/img/Short_logo.svg` by default, aligned with those assets.

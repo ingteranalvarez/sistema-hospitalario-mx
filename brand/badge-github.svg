@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="120" viewBox="0 0 520 120" role="img" aria-label="Sistema Hospitalario MX badge">
+  <title>Sistema Hospitalario MX badge</title>
+  <rect width="520" height="120" rx="16" fill="#FFFFFF"/>
+  <g transform="translate(28 20) scale(.8)">
+    <g fill="#2563EB">
+      <path d="M39 7h22a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7h-4v2a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5v-2h-4a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7z"/>
+      <rect x="7" y="38" width="26" height="26" rx="7"/>
+      <rect x="67" y="38" width="26" height="26" rx="7"/>
+      <path d="M48 53h4a5 5 0 0 1 5 5v2h4a7 7 0 0 1 7 7v19a7 7 0 0 1-7 7H39a7 7 0 0 1-7-7V67a7 7 0 0 1 7-7h4v-2a5 5 0 0 1 5-5z"/>
+    </g>
+  </g>
+  <text x="128" y="55" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="31" font-weight="800" fill="#2563EB">Sistema Hospitalario MX</text>
+  <text x="128" y="84" font-family="Inter, Geist, Manrope, IBM Plex Sans, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="3" fill="#475569">OPEN SOURCE HMS</text>
+</svg>
